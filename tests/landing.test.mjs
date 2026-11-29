@@ -84,7 +84,7 @@ test("the headline and subheadline say exactly what the app says (mobile onboard
   // Copied from mobile/locales/*/common.json; the app wording is canonical.
   const app = {
     en: ["Everything, near you", "Buy and sell across Kurdistan — from Hewlêr to Amed."],
-    ckb: ["هەموو شتێک، لە نزیکەوە", "بکڕە و بفرۆشە لە سەرانسەری کوردستان — لە هەولێر تا ئامەد."],
+    ckb: ["هەموو شتێک، لە نزیکت", "بکڕە و بفرۆشە لە سەرانسەری کوردستان — لە هەولێرەوە تا ئامەد."],
     ku: ["Her tişt, li nêzîkî te", "Li seranserê Kurdistanê bikire û bifiroşe — ji Hewlêrê heta Amedê."],
     ar: ["كل شيء، بالقرب منك", "بع واشترِ في كل كردستان — من Hewlêr إلى Amed."],
     tr: ["Her şey, yanı başında", "Kürdistan'ın her yerinde al, sat — Hewlêr'den Amed'e."],
