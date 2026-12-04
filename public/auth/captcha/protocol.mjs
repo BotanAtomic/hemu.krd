@@ -74,7 +74,7 @@ export function webviewMessage(request, type, extra = {}) {
     if (ERROR_REASONS.includes(extra.reason))
       return { ...message, reason: extra.reason };
   } else if (
-    ["interactive", "interactive-done", "cancelled"].includes(type) &&
+    ["interactive", "interactive-done", "cancelled", "ready"].includes(type) &&
     keys === ""
   )
     return message;

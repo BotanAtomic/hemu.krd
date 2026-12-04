@@ -134,7 +134,7 @@ test("missing and Cloudflare dummy sitekeys cannot enable production or staging"
 
 test("webview messages use exactly the v1 shapes and allowed error codes", () => {
   const request = parseRequest(webviewSearch);
-  for (const type of ["interactive", "interactive-done", "cancelled"])
+  for (const type of ["interactive", "interactive-done", "cancelled", "ready"])
     assert.deepEqual(webviewMessage(request, type), { v: 1, type, state });
   assert.deepEqual(
     webviewMessage(request, "token", { token: "opaque-token" }),
@@ -155,6 +155,9 @@ test("webview messages use exactly the v1 shapes and allowed error codes", () =>
   for (const [type, extra] of [
     ["other", {}],
     ["interactive", { token: "token" }],
+    ["ready", { token: "token" }],
+    ["ready", { reason: "load" }],
+    ["script-loaded", {}],
     ["interactive-done", { reason: "load" }],
     ["cancelled", { v: 2 }],
     ["token", {}],
@@ -214,6 +217,7 @@ async function page({
   widget = true,
   bridge = false,
   renderError = false,
+  syncToken = false,
 } = {}) {
   const elements = new Map(
     ["status", "retry", "cancel", "challenge"].map((id) => [
@@ -242,6 +246,7 @@ async function page({
     render: (target, options) => {
       if (renderError) throw new Error("private widget error");
       renders.push({ target, options });
+      if (syncToken) options.callback("sync-token");
       return renders.length === 1 ? "widget" : `widget-${renders.length}`;
     },
     remove: (id) => removed.push(id),
@@ -324,6 +329,7 @@ async function page({
     },
   };
 }
+const ready = { v: 1, type: "ready", state };
 const webviewPage = (options = {}) =>
   page({
     query: webviewSearch,
@@ -406,7 +412,9 @@ test("the page preloads exactly the widget script and protocol module it will us
     /"(https:\/\/challenges\.cloudflare\.com\/turnstile\/v0\/api\.js\?render=explicit)"/u,
   )?.[1];
   assert(widget, "page.mjs names the widget script");
-  assert(html.includes(`rel="preload"\n      as="script"\n      href="${widget}"`));
+  assert(
+    html.includes(`rel="preload"\n      as="script"\n      href="${widget}"`),
+  );
   assert(!/<link[^>]*preload[^>]*crossorigin/u.test(html));
   assert.match(
     html,
@@ -469,6 +477,7 @@ test("webview interactions and one-use token use the bridge without redirects", 
   options["after-interactive-callback"]();
   view.elements.get("cancel").onclick?.();
   assert.deepEqual(view.messages, [
+    ready,
     { v: 1, type: "interactive", state },
     { v: 1, type: "interactive-done", state },
     { v: 1, type: "token", state, token: "one-use-token" },
@@ -478,13 +487,62 @@ test("webview interactions and one-use token use the bridge without redirects", 
   assert.deepEqual(view.redirects, []);
 });
 
+test("webview posts ready once the widget is rendered, before any token, and only in webview mode", async () => {
+  const view = await webviewPage();
+  assert.deepEqual(view.messages, [ready]);
+  assert.equal(view.renders.length, 1);
+  view.options().callback("token-after-ready");
+  assert.deepEqual(view.messages, [
+    ready,
+    { v: 1, type: "token", state, token: "token-after-ready" },
+  ]);
+  // The redirect transport has no bridge and never posts.
+  const redirect = await page();
+  assert.deepEqual(redirect.messages, []);
+  assert.equal(redirect.renders.length, 1);
+});
+
+test("webview ready waits for a late script and is not sent when the script fails", async () => {
+  const late = await webviewPage({ widget: false });
+  assert.deepEqual(late.messages, []);
+  await late.loadScript();
+  assert.deepEqual(late.messages, [ready]);
+  const failed = await webviewPage({ widget: false });
+  failed.scripts[0].onerror();
+  assert.deepEqual(failed.messages, [
+    { v: 1, type: "error", state, reason: "load" },
+  ]);
+  const renderFailure = await webviewPage({ renderError: true });
+  assert.deepEqual(renderFailure.messages, [
+    { v: 1, type: "error", state, reason: "load" },
+  ]);
+});
+
+test("a token delivered during rendering is not followed by ready, and a failing post never breaks the check", async () => {
+  const sync = await webviewPage({ syncToken: true });
+  assert.deepEqual(sync.messages, [
+    { v: 1, type: "token", state, token: "sync-token" },
+  ]);
+  const throwing = await webviewPage({
+    bridge: {
+      postMessage: (message) => {
+        if (JSON.parse(message).type === "ready") throw new Error("bridge");
+      },
+    },
+  });
+  assert.equal(throwing.renders.length, 1);
+  assert.equal(throwing.elements.get("retry").hidden, true);
+  assert.equal(throwing.elements.get("retry").disabled, false);
+  assert.equal(throwing.elements.get("status").textContent, "");
+});
+
 test("webview cancel is terminal and removes the widget", async () => {
   const view = await webviewPage();
   view.elements.get("cancel").onclick();
   view.elements.get("cancel").onclick?.();
   view.options().callback("late-token");
   view.options()["expired-callback"]();
-  assert.deepEqual(view.messages, [{ v: 1, type: "cancelled", state }]);
+  assert.deepEqual(view.messages, [ready, { v: 1, type: "cancelled", state }]);
   assert.deepEqual(view.removed, ["widget"]);
   assert.deepEqual(view.redirects, []);
 });
@@ -499,7 +557,10 @@ test("every webview widget failure has the required reason and allows a fresh su
     const view = await webviewPage();
     const stale = view.options();
     stale[callback]();
-    assert.deepEqual(view.messages, [{ v: 1, type: "error", state, reason }]);
+    assert.deepEqual(view.messages, [
+      ready,
+      { v: 1, type: "error", state, reason },
+    ]);
     assert.equal(view.elements.get("retry").hidden, false);
     assert.equal(view.elements.get("retry").disabled, false);
     await view.retry();
@@ -509,7 +570,9 @@ test("every webview widget failure has the required reason and allows a fresh su
     view.options().callback("fresh-token");
     view.options().callback("duplicate-token");
     assert.deepEqual(view.messages, [
+      ready,
       { v: 1, type: "error", state, reason },
+      ready,
       { v: 1, type: "token", state, token: "fresh-token" },
     ]);
     assert.deepEqual(view.redirects, []);
@@ -526,12 +589,14 @@ test("malformed widget tokens report load and allow a later valid token", async 
       assert.deepEqual(view.removed, []);
       if (makePage === webviewPage)
         assert.deepEqual(view.messages, [
+          ready,
           { v: 1, type: "error", state, reason: "load" },
         ]);
       view.options().callback("valid-token");
       view.options().callback("duplicate-token");
       if (makePage === webviewPage) {
         assert.deepEqual(view.messages, [
+          ready,
           { v: 1, type: "error", state, reason: "load" },
           { v: 1, type: "token", state, token: "valid-token" },
         ]);
@@ -550,6 +615,7 @@ test("webview deadline covers a stalled widget but ends before human interaction
   assert.deepEqual([...view.pendingTimers.values()], [30_000]);
   view.timers[0]();
   assert.deepEqual(view.messages, [
+    ready,
     { v: 1, type: "error", state, reason: "timeout" },
   ]);
   assert.equal(view.elements.get("retry").hidden, false);
@@ -633,6 +699,7 @@ test("webview script failures, render failures and the 30-second deadline are re
   timeout.options().callback("after-timeout-token");
   assert.deepEqual(timeout.messages, [
     { v: 1, type: "error", state, reason: "timeout" },
+    ready,
     { v: 1, type: "token", state, token: "after-timeout-token" },
   ]);
 });

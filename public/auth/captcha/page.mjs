@@ -25,6 +25,14 @@ function post(type, extra) {
     JSON.stringify(webviewMessage(request, type, extra)),
   );
 }
+// Diagnostic only: a failed post must never change the check.
+function notify(type) {
+  try {
+    post(type);
+  } catch {
+    /* The check goes on without it. */
+  }
+}
 function fail(reason, message) {
   if (complete) return;
   clearTimeout(timeout);
@@ -190,6 +198,8 @@ async function start() {
         },
       });
       retry.disabled = false;
+      // The script has loaded and the widget is rendered; the app uses this to tell a stalled page from a slow one.
+      if (webview && current()) notify("ready");
     } catch {
       if (current())
         fail(
