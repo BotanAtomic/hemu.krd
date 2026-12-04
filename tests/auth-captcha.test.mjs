@@ -467,7 +467,10 @@ test("webview interactions and one-use token use the bridge without redirects", 
   assert.equal(options.appearance, "interaction-only");
   assert.equal(options.action, "mobile-auth");
   assert.equal(options["response-field"], false);
-  assert.equal(view.elements.get("status").textContent, "");
+  assert.equal(
+    view.elements.get("status").textContent,
+    "Checking… this usually takes a few seconds.",
+  );
   options["before-interactive-callback"]();
   options["after-interactive-callback"]();
   options.callback("one-use-token");
@@ -533,7 +536,7 @@ test("a token delivered during rendering is not followed by ready, and a failing
   assert.equal(throwing.renders.length, 1);
   assert.equal(throwing.elements.get("retry").hidden, true);
   assert.equal(throwing.elements.get("retry").disabled, false);
-  assert.equal(throwing.elements.get("status").textContent, "");
+  assert.match(throwing.elements.get("status").textContent, /^Checking/u);
 });
 
 test("webview cancel is terminal and removes the widget", async () => {
@@ -612,7 +615,7 @@ test("malformed widget tokens report load and allow a later valid token", async 
 
 test("webview deadline covers a stalled widget but ends before human interaction", async () => {
   const view = await webviewPage();
-  assert.deepEqual([...view.pendingTimers.values()], [30_000]);
+  assert.deepEqual([...view.pendingTimers.values()], [30_000, 9_000]);
   view.timers[0]();
   assert.deepEqual(view.messages, [
     ready,
@@ -620,10 +623,71 @@ test("webview deadline covers a stalled widget but ends before human interaction
   ]);
   assert.equal(view.elements.get("retry").hidden, false);
   await view.retry();
-  assert.deepEqual([...view.pendingTimers.values()], [30_000]);
+  assert.deepEqual([...view.pendingTimers.values()], [30_000, 9_000]);
   view.options()["before-interactive-callback"]();
   assert.equal(view.pendingTimers.size, 0);
   assert.deepEqual(view.messages.at(-1), { v: 1, type: "interactive", state });
+});
+
+test("a silent webview check is drawn again once, visibly, without new messages", async () => {
+  const view = await webviewPage();
+  assert.deepEqual([...view.pendingTimers.values()], [30_000, 9_000]);
+  const first = view.options();
+  view.timers[1]();
+  assert.deepEqual(view.removed, ["widget"]);
+  assert.equal(view.renders.length, 2);
+  assert.equal(view.options().appearance, "always");
+  assert.equal(view.options().action, "mobile-auth");
+  assert.match(
+    view.elements.get("status").textContent,
+    /Still checking\. If Cloudflare shows a box below, tap it\./u,
+  );
+  assert.equal(view.elements.get("retry").hidden, false);
+  // Nothing new is posted: ready is not repeated.
+  assert.deepEqual(view.messages, [ready]);
+  assert.equal(view.pendingTimers.size, 1);
+  // The removed widget is silent; the new one works.
+  first.callback("stale-token");
+  first["before-interactive-callback"]();
+  first["error-callback"]();
+  first["timeout-callback"]();
+  assert.deepEqual(view.messages, [ready]);
+  assert.equal(
+    view.elements.get("status").textContent.startsWith("Still"),
+    true,
+  );
+  view.options().callback("visible-token");
+  assert.deepEqual(view.messages.at(-1), {
+    v: 1,
+    type: "token",
+    state,
+    token: "visible-token",
+  });
+  assert.deepEqual(view.removed, ["widget", "widget-2"]);
+  // A retry starts over with the hidden appearance and one new stall timer.
+  const again = await webviewPage();
+  again.timers[1]();
+  await again.retry();
+  assert.equal(again.options().appearance, "interaction-only");
+  assert.deepEqual([...again.pendingTimers.values()], [30_000, 9_000]);
+});
+
+test("a token, an interactive request or an error before the stall timer cancels the redraw", async () => {
+  const token = await webviewPage();
+  token.options().callback("early-token");
+  assert.equal(token.pendingTimers.size, 0);
+  const interactive = await webviewPage();
+  interactive.options()["before-interactive-callback"]();
+  assert.equal(interactive.pendingTimers.size, 0);
+  assert.equal(interactive.renders.length, 1);
+  const failed = await webviewPage();
+  failed.options()["error-callback"]();
+  assert.equal(failed.pendingTimers.size, 0);
+  assert.equal(failed.renders.length, 1);
+  // Browser mode never redraws.
+  const redirect = await page();
+  assert.equal(redirect.options().appearance, undefined);
+  assert.equal(redirect.pendingTimers.size, 0);
 });
 
 test("webview configuration fetch failures report load and offer retry", async () => {

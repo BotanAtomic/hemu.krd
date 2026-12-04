@@ -47,6 +47,17 @@ Errors offer Try again; a later successful check can still send its one token.
 Success and cancellation end the attempt. The widget keeps action `mobile-auth`
 and uses `appearance: "interaction-only"` in WebView mode.
 
+While a WebView check runs the page shows "Checking… this usually takes a few
+seconds." (invisible while the WebView is hidden). The app reveals a silent page
+12 s after `ready`; if no token, error or `interactive` has arrived 9 s after the
+widget was rendered, the page removes the widget and renders it again once per
+start with `appearance: "always"`, shows "Still checking. If Cloudflare shows a
+box below, tap it." and Try again. No message is posted for this (`ready` is not
+repeated, so the app's clock is untouched), and callbacks of the removed widget
+are ignored. The redraw can only show something for a Managed or Non-Interactive
+widget; an Invisible widget is never shown whatever the appearance. The page's
+30 s deadline is unchanged.
+
 ### Test environments
 
 WebView requests may use `test-pass` (Cloudflare's invisible always-pass key

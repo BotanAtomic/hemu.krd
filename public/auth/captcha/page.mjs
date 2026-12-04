@@ -19,6 +19,11 @@ let script;
 let complete = false;
 let timeout;
 let generation = 0;
+// Identifies the rendered widget, so callbacks of a removed one stay silent.
+let instance = 0;
+let stall;
+// The app reveals a silent page 12 s after `ready`; this fires just before.
+const STALL_MS = 9_000;
 
 function post(type, extra) {
   window.ReactNativeWebView.postMessage(
@@ -36,6 +41,7 @@ function notify(type) {
 function fail(reason, message) {
   if (complete) return;
   clearTimeout(timeout);
+  clearTimeout(stall);
   status.textContent = message;
   retry.hidden = !request;
   retry.disabled = false;
@@ -59,6 +65,7 @@ function finish(token) {
   complete = true;
   generation += 1;
   clearTimeout(timeout);
+  clearTimeout(stall);
   retry.hidden = true;
   status.textContent =
     token === null
@@ -102,6 +109,7 @@ async function start() {
   }
   script?.remove();
   clearTimeout(timeout);
+  clearTimeout(stall);
   timeout = setTimeout(() => {
     if (current())
       fail(
@@ -142,64 +150,91 @@ async function start() {
       );
     return;
   }
+  const renderWidget = (appearance) => {
+    const mine = ++instance;
+    const live = () => current() && mine === instance;
+    return window.turnstile.render("#challenge", {
+      sitekey,
+      theme: "light",
+      size: "flexible",
+      action: "mobile-auth",
+      "response-field": false,
+      ...(webview
+        ? {
+            appearance,
+            "before-interactive-callback": () => {
+              if (live()) {
+                clearTimeout(timeout);
+                clearTimeout(stall);
+                post("interactive");
+              }
+            },
+            "after-interactive-callback": () => {
+              if (live()) post("interactive-done");
+            },
+          }
+        : {}),
+      callback: (token) => {
+        if (!live()) return;
+        if (token === null)
+          fail("load", "The check could not be completed. Please try again.");
+        else finish(token);
+      },
+      "error-callback": () => {
+        if (live())
+          fail(
+            "load",
+            "The check could not load. Check your connection and try again.",
+          );
+        return true;
+      },
+      "expired-callback": () => {
+        if (live()) fail("expired", "The check expired. Please try again.");
+      },
+      "timeout-callback": () => {
+        if (live()) fail("timeout", "The check timed out. Please try again.");
+      },
+      "unsupported-callback": () => {
+        if (live())
+          fail("unsupported", "This browser cannot run the security check.");
+      },
+    });
+  };
+  // Once per start: a silent invisible check is drawn again as a visible one.
+  // No message is posted, so the app's own silence clock is unaffected.
+  const showWidget = () => {
+    if (!current()) return;
+    try {
+      instance += 1;
+      if (widget !== undefined) window.turnstile.remove(widget);
+      widget = undefined;
+      status.textContent =
+        "Still checking. If Cloudflare shows a box below, tap it.";
+      retry.hidden = false;
+      widget = renderWidget("always");
+    } catch {
+      if (current())
+        fail(
+          "load",
+          "The check could not load. Check your connection and try again.",
+        );
+    }
+  };
   const render = () => {
     if (!current()) return;
     try {
       // A hidden WebView must also time out if the rendered iframe stalls.
       if (!webview) clearTimeout(timeout);
       status.textContent = webview
-        ? ""
+        ? "Checking… this usually takes a few seconds."
         : "The security check is running. Confirm if Cloudflare asks you to.";
-      widget = window.turnstile.render("#challenge", {
-        sitekey,
-        theme: "light",
-        size: "flexible",
-        action: "mobile-auth",
-        "response-field": false,
-        ...(webview
-          ? {
-              appearance: "interaction-only",
-              "before-interactive-callback": () => {
-                if (current()) {
-                  clearTimeout(timeout);
-                  post("interactive");
-                }
-              },
-              "after-interactive-callback": () => {
-                if (current()) post("interactive-done");
-              },
-            }
-          : {}),
-        callback: (token) => {
-          if (!current()) return;
-          if (token === null)
-            fail("load", "The check could not be completed. Please try again.");
-          else finish(token);
-        },
-        "error-callback": () => {
-          if (current())
-            fail(
-              "load",
-              "The check could not load. Check your connection and try again.",
-            );
-          return true;
-        },
-        "expired-callback": () => {
-          if (current())
-            fail("expired", "The check expired. Please try again.");
-        },
-        "timeout-callback": () => {
-          if (current())
-            fail("timeout", "The check timed out. Please try again.");
-        },
-        "unsupported-callback": () => {
-          if (current())
-            fail("unsupported", "This browser cannot run the security check.");
-        },
-      });
+      widget = renderWidget("interaction-only");
       retry.disabled = false;
       // The script has loaded and the widget is rendered; the app uses this to tell a stalled page from a slow one.
-      if (webview && current()) notify("ready");
+      if (webview && current()) {
+        stall = setTimeout(showWidget, STALL_MS);
+        notify("ready");
+      }
     } catch {
       if (current())
         fail(
