@@ -34,13 +34,14 @@ asks the visitor to open the check from Hemû and renders no widget. It never
 navigates to an app scheme. Every message is JSON passed to that bridge with
 `v: 1`, `type`, and the request's `state`:
 
-| Type               | Additional fields                                                  | Trigger                                                                                                      |
-| ------------------ | ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------ |
-| `token`            | `token`: 1–2048 printable non-space ASCII characters               | Successful check; sent once, then the widget is removed.                                                     |
-| `interactive`      | None                                                               | Turnstile's `before-interactive-callback`; the app shows its sheet.                                          |
-| `interactive-done` | None                                                               | Turnstile's `after-interactive-callback`.                                                                    |
-| `error`            | `reason`: `config`, `load`, `expired`, `timeout`, or `unsupported` | Invalid/missing configuration in a reachable sitekeys.json, configuration fetch or script/widget loading failure, expiry, timeout, or unsupported browser, respectively. |
-| `cancelled`        | None                                                               | Visitor taps Return to Hemû; the widget is removed.                                                          |
+| Type               | Additional fields                                                  | Trigger                                                                                                                                                                                |
+| ------------------ | ------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `token`            | `token`: 1–2048 printable non-space ASCII characters               | Successful check; sent once, then the widget is removed.                                                                                                                               |
+| `interactive`      | None                                                               | Turnstile's `before-interactive-callback`; the app shows its sheet.                                                                                                                    |
+| `interactive-done` | None                                                               | Turnstile's `after-interactive-callback`.                                                                                                                                              |
+| `ready`            | None                                                               | The Turnstile script has loaded and the widget is rendered; sent once per attempt, never after a token. Diagnostic only: the app works without it, and apps that predate it ignore it. |
+| `error`            | `reason`: `config`, `load`, `expired`, `timeout`, or `unsupported` | Invalid/missing configuration in a reachable sitekeys.json, configuration fetch or script/widget loading failure, expiry, timeout, or unsupported browser, respectively.               |
+| `cancelled`        | None                                                               | Visitor taps Return to Hemû; the widget is removed.                                                                                                                                    |
 
 Errors offer Try again; a later successful check can still send its one token.
 Success and cancellation end the attempt. The widget keeps action `mobile-auth`
