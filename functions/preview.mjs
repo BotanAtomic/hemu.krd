@@ -1,9 +1,10 @@
 // Link previews for shared hemû links (/listing/<id>, /u/<id>, /<username>).
 //
 // Chat apps read a page's preview tags without running its JavaScript. This
-// module serves the site's own index.html with only those tags filled from the
-// backend's public, unauthenticated API. Everything else in the page stays
-// byte-identical, so a person opening the link gets the same page as before.
+// module fills those tags from the backend's public, unauthenticated API. A
+// profile link serves the site's own index.html with only those tags changed;
+// a listing link serves the listing's page (listing-page.mjs). handler.mjs
+// answers the requests.
 //
 // No dependencies: firebase.json routes the requests here through
 // functions/index.mjs, and the repository's tests import this file directly.
@@ -37,6 +38,18 @@ export function parseBackends(value) {
     return BACKENDS[name];
   });
 }
+
+/** The image CDN in front of the production Storage (backend supabase/functions/_shared/media-cdn.ts). */
+const MEDIA_CDN_HOST = "media.hemu.krd";
+
+/** Every host a public photo can come from. */
+export const LISTING_IMAGE_HOSTS = Object.freeze([
+  MEDIA_CDN_HOST,
+  ...Object.values(BACKENDS).map(({ apiUrl }) => new URL(apiUrl).host),
+]);
+
+/** The oldest app version the API gives CDN photos to. They are nearer to Kurdistan, and already cached for the app. */
+const CDN_APP_VERSION = "android/1.0.28";
 
 export const SITE_ORIGIN = "https://hemu.krd";
 export const GENERIC_IMAGE = Object.freeze({
@@ -101,6 +114,7 @@ export const LABELS = Object.freeze({
     },
     conditions: {
       new: "New",
+      used: "Used",
       like_new: "Like new",
       good: "Good",
       fair: "Fair",
@@ -178,7 +192,7 @@ export const RESERVED_USERNAMES = new Set([
   "search", "security", "sell", "seller", "settings", "signup", "sitemap.xml", "staff", "support",
   "system", "terms", "undefined", "user", "username", "www",
   // The website's own pages and files.
-  "index.html", "404.html", "lang.js", "og.jpg", "assets", "data-deletion", "well-known",
+  "index.html", "404.html", "lang.js", "listing.js", "og.jpg", "assets", "data-deletion", "well-known",
 ]);
 
 /** Lowercased username when it has the backend's shape and is not reserved, else null. */
@@ -256,10 +270,10 @@ const PREFIX = new Set(["USD", "TRY"]);
 const PREFIX_CODE = new Set(["IQD"]);
 
 /**
- * The app's formatPrice (mobile src/ui/formatPrice.ts) in its English, LTR
- * form: label overrides, no price shows nothing, zero is Free, otherwise the
- * grouped amount with the listing's own currency marker and optional cadence,
- * the amount kept in one left-to-right isolate as in the app.
+ * The app's formatPrice (mobile src/ui/formatPrice.ts): label overrides, no
+ * price shows nothing, zero is Free, otherwise the grouped amount with the
+ * listing's own currency marker and optional cadence, the amount kept in one
+ * left-to-right isolate as in the app.
  */
 export function formatPrice(listing, labels = LABELS.en) {
   if (typeof listing.priceLabel === "string" && cleanText(listing.priceLabel)) return truncate(listing.priceLabel, 40);
@@ -271,7 +285,7 @@ export function formatPrice(listing, labels = LABELS.en) {
   const amount = new Intl.NumberFormat(labels.numberLocale).format(price);
   const marked = PREFIX.has(listing.currency)
     ? `${symbol}${amount}`
-    : PREFIX_CODE.has(listing.currency)
+    : PREFIX_CODE.has(listing.currency) || labels.rtl
       ? `${symbol} ${amount}`
       : `${amount} ${symbol}`;
   const formatted = `\u2066${marked}\u2069`;
@@ -289,8 +303,8 @@ function cityName(location) {
 }
 
 /**
- * Only images the backend serves publicly from its own storage, never another
- * host and never a signed URL.
+ * Only images the backend serves publicly from its own storage, directly or
+ * through its CDN, never another host and never a signed URL.
  */
 export function publicImageUrl(value, apiUrl) {
   if (typeof value !== "string" || value.length > 2048) return null;
@@ -300,19 +314,24 @@ export function publicImageUrl(value, apiUrl) {
   } catch {
     return null;
   }
-  if (url.protocol !== "https:" || url.host !== new URL(apiUrl).host || url.username || url.password) return null;
-  if (!/^\/storage\/v1\/(?:render\/image|object)\/public\//u.test(url.pathname)) return null;
+  if (url.protocol !== "https:" || url.username || url.password) return null;
+  const publicPath = url.host === MEDIA_CDN_HOST
+    ? /^\/(?:avatars|listing-media)\//u
+    : url.host === new URL(apiUrl).host
+      ? /^\/storage\/v1\/(?:render\/image|object)\/public\//u
+      : null;
+  if (!publicPath?.test(url.pathname)) return null;
   if (url.searchParams.has("token")) return null;
   return url.href;
 }
 
-/** Pixel size of a `resize=contain` transform when it only shrinks, else null. */
+/** Pixel size of a transform that keeps the whole frame when it only shrinks, else null. The CDN always keeps it. */
 function containedSize(url, width, height) {
-  const params = new URL(url).searchParams;
+  const { host, searchParams: params } = new URL(url);
   const boxW = Number(params.get("width"));
   const boxH = Number(params.get("height"));
   if (!Number.isInteger(width) || !Number.isInteger(height) || width <= 0 || height <= 0) return null;
-  if (params.get("resize") !== "contain" || !(boxW > 0) || !(boxH > 0)) return null;
+  if ((host !== MEDIA_CDN_HOST && params.get("resize") !== "contain") || !(boxW > 0) || !(boxH > 0)) return null;
   const scale = Math.min(boxW / width, boxH / height);
   if (scale > 1) return null;
   return { width: Math.round(width * scale), height: Math.round(height * scale) };
@@ -320,6 +339,16 @@ function containedSize(url, width, height) {
 
 // ---------------------------------------------------------------------------
 // Cards
+
+/** The listing's public photos, cover first: [{url, width, height}]. */
+export function listingPhotos(listing, apiUrl) {
+  const images = Array.isArray(listing.images) ? [...listing.images] : [];
+  images.sort((a, b) => (b?.isCover === true) - (a?.isCover === true) || (a?.sortIndex ?? 0) - (b?.sortIndex ?? 0));
+  return images.flatMap((image) => {
+    const url = publicImageUrl(image?.fullUrl, apiUrl) ?? publicImageUrl(image?.cardUrl, apiUrl);
+    return url ? [{ url, width: image.width, height: image.height }] : [];
+  });
+}
 
 /** Card for an active (or still-readable sold) listing payload; null when it has nothing to show. */
 export function listingCard(listing, route, apiUrl, labels = LABELS.en) {
@@ -334,12 +363,9 @@ export function listingCard(listing, route, apiUrl, labels = LABELS.en) {
     labels.conditions[listing.condition] ?? "",
     truncate(listing.description, 150),
   ].filter(Boolean).join(" · ");
-  const images = Array.isArray(listing.images) ? [...listing.images] : [];
-  images.sort((a, b) => (b?.isCover === true) - (a?.isCover === true) || (a?.sortIndex ?? 0) - (b?.sortIndex ?? 0));
-  const first = images[0];
-  const imageUrl = publicImageUrl(first?.fullUrl, apiUrl) ?? publicImageUrl(first?.cardUrl, apiUrl);
-  const image = imageUrl
-    ? { url: imageUrl, ...containedSize(imageUrl, first.width, first.height), alt: title }
+  const [photo] = listingPhotos(listing, apiUrl);
+  const image = photo
+    ? { url: photo.url, ...containedSize(photo.url, photo.width, photo.height), alt: title }
     : { ...GENERIC_IMAGE, alt: labels.siteName };
   return {
     type: "website",
@@ -412,6 +438,9 @@ export function renderTags(card, labels = LABELS.en, indent = "    ") {
   return tags;
 }
 
+/** The preview tags of the site's own index.html, for an item that has none of its own. */
+export const siteTags = (html) => html.match(PREVIEW_TAG)?.join("") ?? "";
+
 /** index.html with its preview tags replaced by the card's, everything else untouched; null if the shape is unexpected. */
 export function applyCard(html, card, labels = LABELS.en) {
   const headEnd = html.indexOf("</head>");
@@ -478,7 +507,7 @@ export async function fetchPublic(backend, path, fetchImpl = fetch, timeoutMs = 
   try {
     const response = await fetchImpl(`${backend.apiUrl}${path}`, {
       method: "GET",
-      headers: { Accept: "application/json", "Accept-Language": "en", "x-region": backend.region },
+      headers: { Accept: "application/json", "Accept-Language": "en", "X-App-Version": CDN_APP_VERSION, "x-region": backend.region },
       redirect: "error",
       signal: AbortSignal.timeout(timeoutMs),
     });
@@ -494,8 +523,8 @@ export async function fetchPublic(backend, path, fetchImpl = fetch, timeoutMs = 
       }
       return { status: "notFound", code };
     }
-    // Rate limiting is transient, not an answer about the item.
-    return { status: response.status >= 400 && response.status < 500 && response.status !== 429 ? "notFound" : "error", code: "HTTP" };
+    // Only these answer about the item. Any other refusal (401, 403, 408, 429) can pass, and must not call a listing gone.
+    return { status: [400, 410, 422].includes(response.status) ? "notFound" : "error", code: "HTTP" };
   } catch {
     return { status: "error" };
   }
@@ -528,7 +557,7 @@ export function createIndexSource(fetchImpl = fetch, now = Date.now) {
   };
 }
 
-/** One backend's answer: {state:"found"|"notFound"|"error", card?, outcome, id?}. Never throws. */
+/** One backend's answer: {state:"found"|"notFound"|"error", card?, listing?, photos?, outcome, id?}. Never throws. */
 async function lookup(route, backend, path, fetchImpl, labels) {
   const result = await fetchPublic(backend, path, fetchImpl);
   const logId = route.id ?? null;
@@ -545,12 +574,14 @@ async function lookup(route, backend, path, fetchImpl, labels) {
     : profileCard(result.body, route, backend.apiUrl, labels);
   if (!card) return { state: "notFound", outcome: "hidden" };
   const id = route.kind === "username" ? String(result.body.id).toLowerCase() : logId;
-  const outcome = route.kind === "listing" && result.body.status === "sold" ? "sold" : "found";
-  return { state: "found", card, outcome, id };
+  if (route.kind !== "listing") return { state: "found", card, outcome: "found", id };
+  if (result.body.status === "sold") return { state: "found", card, outcome: "sold", id };
+  return { state: "found", card, listing: result.body, photos: listingPhotos(result.body, backend.apiUrl), outcome: "found", id };
 }
 
 /**
- * Resolve a route to {card, cache, outcome, id, backend}. `backends` are asked
+ * Resolve a route to {card, cache, outcome, id, backend}, with {listing, photos}
+ * for a listing a visitor can still contact about. `backends` are asked
  * in order, one at a time; the first that finds the item wins. A not-found
  * moves on, and so does an error, but an error on the way makes the cache
  * lifetime short (the item may exist where we could not look). Never throws.
@@ -567,7 +598,8 @@ export async function resolveCard(route, backends, fetchImpl = fetch, labels = L
   for (const backend of backends) {
     const answer = await lookup(route, backend, path, fetchImpl, labels);
     if (answer.state === "found") {
-      return { card: answer.card, cache: sawError ? CACHE.error : CACHE.found, outcome: answer.outcome, id: answer.id, backend: backend.name };
+      const { state, ...found } = answer;
+      return { ...found, cache: sawError ? CACHE.error : CACHE.found, backend: backend.name };
     }
     if (answer.state === "error") sawError = true;
     else if (answer.outcome === "hidden") sawHidden = true;
@@ -578,55 +610,5 @@ export async function resolveCard(route, backends, fetchImpl = fetch, labels = L
     outcome: sawError ? "error" : sawHidden ? "hidden" : "notFound",
     id: route.id ?? null,
     backend: null,
-  };
-}
-
-/**
- * The request handler (Node http / Express-compatible). Only GET and HEAD;
- * reads nothing from the request but the method, the path and the forwarded
- * host (matched against this site's own hosts), sets no cookies, and never
- * answers 5xx.
- */
-export function createHandler({ backends, fetchImpl = fetch, indexSource = createIndexSource(fetchImpl), log = console.log } = {}) {
-  const known = Object.values(BACKENDS);
-  if (!Array.isArray(backends) || backends.length === 0 || !backends.every((backend) => known.includes(backend))) {
-    throw new Error("unknown backend");
-  }
-  return async function handle(req, res) {
-    const send = (status, cacheControl, body, extra = {}) => {
-      res.statusCode = status;
-      for (const [key, value] of Object.entries({ ...SECURITY_HEADERS, ...extra })) res.setHeader(key, value);
-      res.setHeader("Cache-Control", cacheControl);
-      res.setHeader("Content-Type", "text/html; charset=utf-8");
-      const bytes = Buffer.from(body, "utf8");
-      res.setHeader("Content-Length", String(bytes.byteLength));
-      res.end(req.method === "HEAD" ? undefined : bytes);
-    };
-    try {
-      if (req.method !== "GET" && req.method !== "HEAD") {
-        send(405, "no-store", "", { Allow: "GET, HEAD" });
-        return;
-      }
-      let path = "/";
-      try {
-        path = new URL(req.originalUrl ?? req.url ?? "/", "https://hemu.krd").pathname;
-      } catch {
-        // Unparseable: no route.
-      }
-      const forwarded = String(req.headers?.["x-forwarded-host"] ?? "").split(",")[0].trim().toLowerCase();
-      const route = routeFor(path);
-      const [html, resolved] = await Promise.all([indexSource(forwarded), resolveCard(route, backends, fetchImpl)]);
-      log(JSON.stringify({ preview: route?.kind ?? "none", outcome: resolved.outcome, id: resolved.id ?? null, backend: resolved.backend }));
-      if (html === null) {
-        send(200, CACHE.unavailable, UNAVAILABLE_PAGE);
-        return;
-      }
-      // No card, or an index.html without the expected tags: the page exactly as Hosting serves it.
-      const page = resolved.card ? applyCard(html, resolved.card) : null;
-      send(200, page ? resolved.cache : resolved.card ? CACHE.notFound : resolved.cache, page ?? html);
-    } catch {
-      if (!res.headersSent) send(200, CACHE.unavailable, UNAVAILABLE_PAGE);
-      else res.end();
-    }
   };
 }

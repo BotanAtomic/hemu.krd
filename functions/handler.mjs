@@ -1,0 +1,75 @@
+// Answers the shared links firebase.json routes to the function: a listing link
+// with the listing's own page, a profile link with the site's page and the
+// profile's preview tags. See docs/share-previews.md.
+import { goneListingPage, LISTING_HEADERS, listingPage } from "./listing-page.mjs";
+import {
+  applyCard,
+  BACKENDS,
+  CACHE,
+  createIndexSource,
+  renderTags,
+  resolveCard,
+  routeFor,
+  SECURITY_HEADERS,
+  siteTags,
+  UNAVAILABLE_PAGE,
+} from "./preview.mjs";
+
+/**
+ * The request handler (Node http / Express-compatible). Only GET and HEAD;
+ * reads nothing from the request but the method, the path and the forwarded
+ * host (matched against this site's own hosts), sets no cookies, and never
+ * answers 5xx.
+ */
+export function createHandler({ backends, fetchImpl = fetch, indexSource = createIndexSource(fetchImpl), log = console.log } = {}) {
+  const known = Object.values(BACKENDS);
+  if (!Array.isArray(backends) || backends.length === 0 || !backends.every((backend) => known.includes(backend))) {
+    throw new Error("unknown backend");
+  }
+  return async function handle(req, res) {
+    const send = (status, cacheControl, body, extra = {}) => {
+      res.statusCode = status;
+      for (const [key, value] of Object.entries({ ...SECURITY_HEADERS, ...extra })) res.setHeader(key, value);
+      res.setHeader("Cache-Control", cacheControl);
+      res.setHeader("Content-Type", "text/html; charset=utf-8");
+      const bytes = Buffer.from(body, "utf8");
+      res.setHeader("Content-Length", String(bytes.byteLength));
+      res.end(req.method === "HEAD" ? undefined : bytes);
+    };
+    try {
+      if (req.method !== "GET" && req.method !== "HEAD") {
+        send(405, "no-store", "", { Allow: "GET, HEAD" });
+        return;
+      }
+      let path = "/";
+      try {
+        path = new URL(req.originalUrl ?? req.url ?? "/", "https://hemu.krd").pathname;
+      } catch {
+        // Unparseable: no route.
+      }
+      const forwarded = String(req.headers?.["x-forwarded-host"] ?? "").split(",")[0].trim().toLowerCase();
+      const route = routeFor(path);
+      const [html, resolved] = await Promise.all([indexSource(forwarded), resolveCard(route, backends, fetchImpl)]);
+      log(JSON.stringify({ preview: route?.kind ?? "none", outcome: resolved.outcome, id: resolved.id ?? null, backend: resolved.backend }));
+      if (resolved.listing) {
+        send(200, resolved.cache, listingPage(resolved), LISTING_HEADERS);
+        return;
+      }
+      if (route?.kind === "listing" && resolved.outcome !== "error") {
+        const tags = resolved.card ? renderTags(resolved.card) : siteTags(html ?? UNAVAILABLE_PAGE);
+        send(200, resolved.cache, goneListingPage({ sold: resolved.outcome === "sold", tags }), LISTING_HEADERS);
+        return;
+      }
+      if (html === null) {
+        send(200, CACHE.unavailable, UNAVAILABLE_PAGE);
+        return;
+      }
+      // No card, or an index.html without the expected tags: the page exactly as Hosting serves it.
+      const page = resolved.card ? applyCard(html, resolved.card) : null;
+      send(200, page ? resolved.cache : resolved.card ? CACHE.notFound : resolved.cache, page ?? html);
+    } catch {
+      if (!res.headersSent) send(200, CACHE.unavailable, UNAVAILABLE_PAGE);
+      else res.end();
+    }
+  };
+}

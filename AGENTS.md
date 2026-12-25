@@ -72,7 +72,8 @@ These apply to every agent, whatever tool it runs in. They are the owner's decis
   when a signing certificate changes, and keep the exclusions in the Apple
   file before its username catch-all.
 - The content security policy and security headers are in `firebase.json` and
-  repeated in `functions/preview.mjs`; a test keeps them equal. Never add
+  repeated in `functions/preview.mjs` and `functions/listing-page.mjs`; a test
+  keeps them equal. Never add
   `unsafe-eval` or a wildcard source.
 - `sharepreview` calls only the fixed backends in its own table; a backend URL
   never comes from configuration or a request.

@@ -16,7 +16,7 @@ Use Node 22 and install dependencies with `npm ci`.
 | `npm run dev` | Start the Vite development server. |
 | `npm run build` | Type-check and build into `dist/`. |
 | `npm run preview` | Preview the built site locally. |
-| `npm test` | Test the CAPTCHA protocol and page, landing language, cache headers and link previews. |
+| `npm test` | Test the CAPTCHA protocol and page, landing language, cache headers and shared links. |
 | `npm run smoke -- https://hemu.krd` | Check hosted routes, app links and headers. |
 | `npm run deploy` | Build and deploy the Firebase Hosting target (not the preview function). |
 
@@ -24,13 +24,14 @@ The pre-PR gate is `npm test && npm run build`, also run by CI's `build` job.
 
 ## Routes and app links
 
-`firebase.json` owns Hosting routes and response headers. `/listing/<id>`,
-`/u/<id>`, `/signup` and root usernames such as `/seller.one` serve the landing page (`index.html`).
-For well-formed listing ids, profile ids and usernames, the Firebase function
-`sharepreview` serves that page with the item's own link-preview tags. It asks
+`firebase.json` owns Hosting routes and response headers. `/u/<id>`,
+`/signup` and root usernames such as `/seller.one` serve the landing page (`index.html`).
+For well-formed profile ids and usernames, the Firebase function `sharepreview`
+serves that page with the item's own link-preview tags; for `/listing/<id>` it
+serves the listing itself, with the button that leads to it in the app. It asks
 the production API first and falls back to staging (`HEMU_BACKENDS` in
 `functions/.env`), so nothing changes at public launch. See
-[Link previews](docs/share-previews.md) for its configuration, local testing,
+[Shared links](docs/share-previews.md) for its configuration, local testing,
 deployment (Blaze plan) and cost.
 `/privacy`, `/terms`, `/data-deletion`, `/support`, `/auth/captcha` and
 `/auth/callback` serve their own pages. Keep explicit rewrites ahead of `/*`,
