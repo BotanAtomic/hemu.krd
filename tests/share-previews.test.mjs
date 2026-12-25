@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import { readdir, readFile } from "node:fs/promises";
 import test from "node:test";
+import vm from "node:vm";
+import { createHandler } from "../functions/handler.mjs";
+import { LISTING_HEADERS, WORDS } from "../functions/listing-page.mjs";
 import {
   BACKENDS,
   CACHE,
@@ -10,7 +13,6 @@ import {
   API_TIMEOUT_MS,
   applyCard,
   compactUuid,
-  createHandler,
   createIndexSource,
   formatPrice,
   parseBackends,
@@ -28,6 +30,7 @@ const API = backend.apiUrl;
 const PROD_API = BACKENDS.production.apiUrl;
 const PROD_STORAGE = "https://spfwebddkaxvqslyxvln.supabase.co/storage/v1/render/image/public";
 const STORAGE = "https://vtuvotfgjhpkygrzxlom.supabase.co/storage/v1/render/image/public";
+const CDN = "https://media.hemu.krd";
 const LRI = String.fromCodePoint(0x2066);
 const PDI = String.fromCodePoint(0x2069);
 const RLO = String.fromCodePoint(0x202e);
@@ -36,6 +39,7 @@ const ltr = (value) => `${LRI}${value}${PDI}`;
 const LISTING_ID = "11b9df38-f307-42d7-9000-47b7d6a9ba4f";
 const SELLER_ID = "339eca51-9761-47b7-a790-41dba72b280a";
 const LISTING_PATH = `/listing/${compactUuid(LISTING_ID)}`;
+const PROFILE_PATH = `/u/${compactUuid(SELLER_ID)}`;
 
 const listing = (overrides = {}) => ({
   id: LISTING_ID,
@@ -230,6 +234,10 @@ test("a listing image that is not the backend's own public storage is never used
     null,
   ]) assert.equal(publicImageUrl(bad, API), null, String(bad));
   assert.equal(publicImageUrl(`${STORAGE}/a.jpg?width=720`, API), `${STORAGE}/a.jpg?width=720`);
+  assert.equal(publicImageUrl(`${CDN}/listing-media/a/full.jpg?width=720`, API), `${CDN}/listing-media/a/full.jpg?width=720`);
+  for (const bad of [`${CDN}/other/a.jpg`, `${CDN}/listing-media/a.jpg?token=x`, "http://media.hemu.krd/listing-media/a.jpg"]) {
+    assert.equal(publicImageUrl(bad, API), null, bad);
+  }
 });
 
 test("sold listings say so: from the LISTING_SOLD notice, and from a sold payload with its title", async () => {
@@ -268,7 +276,14 @@ test("profile card by username and by id, with and without a username, avatar or
   assert.equal(mismatch.body, INDEX);
 });
 
-test("anything not found, hidden or failing serves the page unchanged with HTTP 200", async () => {
+/** The page of a listing nobody can see any more, under the site's own preview tags. */
+const assertGone = (html, name) => {
+  assert(html.includes(`>${WORDS.ckb.goneTitle}</span>`), name);
+  assert(html.includes('<a class="cta" href="/app">'), name);
+  assert.deepEqual(head(html).match(PREVIEW), INDEX.match(PREVIEW), name);
+};
+
+test("a listing nobody can see gets its own page, a failure the site's page unchanged, both with HTTP 200", async () => {
   const cases = [
     ["not found", json(404, { code: "NOT_FOUND" }), CACHE.notFound],
     ["blocked/hidden payload", json(200, listing({ status: "hidden" })), CACHE.notFound],
@@ -289,7 +304,8 @@ test("anything not found, hidden or failing serves the page unchanged with HTTP 
     const started = Date.now();
     const res = await request(fakeFetch({ [`/listings/${LISTING_ID}`]: response }), LISTING_PATH);
     assert.equal(res.statusCode, 200, name);
-    assert.equal(res.body, INDEX, name);
+    if (cache === CACHE.notFound) assertGone(res.body, name);
+    else assert.equal(res.body, INDEX, name);
     assert.equal(res.headers["cache-control"], cache, name);
     assert(Date.now() - started < 4000, `${name} is bounded by the timeout`);
   }
@@ -303,13 +319,13 @@ test("paths that name nothing previewable never reach the backend", async () => 
     assert.equal(fetchImpl.calls.filter(({ url }) => url.startsWith(API)).length, 0, path);
   }
   // The query string is ignored, never reflected.
-  const res = await request(fakeFetch({ [`/listings/${LISTING_ID}`]: json(200, listing()) }), `${LISTING_PATH}?utm="><script>`);
-  assert(!res.body.includes("utm"));
+  const res = await request(fakeFetch({ [`/listings/${LISTING_ID}`]: json(200, listing()) }), `${LISTING_PATH}?reflected="><script>`);
+  assert(!res.body.includes("reflected"));
   assert.equal(tag(res.body, "og:url"), `https://hemu.krd${LISTING_PATH}`);
 });
 
-test("only the preview tags change: the rest of index.html is byte-identical", async () => {
-  const res = await request(fakeFetch({ [`/listings/${LISTING_ID}`]: json(200, listing()) }), LISTING_PATH);
+test("only the preview tags change on a profile link: the rest of index.html is byte-identical", async () => {
+  const res = await request(fakeFetch({ [`/users/${SELLER_ID}`]: json(200, profile()) }), PROFILE_PATH);
   assert.notEqual(res.body, INDEX);
   assert.equal(res.body.replace(PREVIEW, ""), INDEX.replace(PREVIEW, ""));
   assert.equal(res.body.slice(res.body.indexOf("</head>")), INDEX.slice(INDEX.indexOf("</head>")));
@@ -329,13 +345,20 @@ test("HEAD answers headers only; other methods are refused; security headers mat
   assert.equal(post.statusCode, 405);
   assert.equal(post.headers.allow, "GET, HEAD");
 
-  const config = JSON.parse(await read("firebase.json"));
-  const site = config.hosting.headers.find((rule) => rule.source === "**").headers;
-  for (const { key, value } of site) {
-    if (key === "Cache-Control") continue;
-    assert.equal(SECURITY_HEADERS[key], value, key);
-    assert.equal(get.headers[key.toLowerCase()], value, key);
+  // Hosting applies firebase.json's headers over the function's, the last matching rule winning.
+  const { headers: rules } = JSON.parse(await read("firebase.json")).hosting;
+  const hosted = (...sources) =>
+    Object.fromEntries(sources.flatMap((source) => rules.find((rule) => rule.source === source).headers).map(({ key, value }) => [key, value]));
+  const { "Cache-Control": ignored, ...site } = hosted("**");
+  assert.deepEqual({ ...SECURITY_HEADERS }, site);
+  const { "Cache-Control": alsoIgnored, ...listingRule } = hosted("**", "/listing/**");
+  assert.deepEqual({ ...LISTING_HEADERS }, listingRule);
+  assert(rules.findIndex((rule) => rule.source === "/listing/**") > rules.findIndex((rule) => rule.source === "**"));
+  const profilePage = await request(fakeFetch({ [`/users/${SELLER_ID}`]: json(200, profile()) }), PROFILE_PATH);
+  for (const [headers, res] of [[site, profilePage], [listingRule, get]]) {
+    for (const [key, value] of Object.entries(headers)) assert.equal(res.headers[key.toLowerCase()], value, key);
   }
+  assert.equal(profilePage.headers["x-robots-tag"], undefined);
   assert.equal(get.headers["content-type"], "text/html; charset=utf-8");
 });
 
@@ -442,11 +465,125 @@ test("a production error or timeout still tries staging, and any answer then car
   assert.equal(stagingDown.headers["cache-control"], CACHE.error);
 });
 
-test("not found in every backend serves the generic page with the not-found cache", async () => {
+const cdnPhoto = (name, more) => ({ width: 1080, height: 1440, cardUrl: "", fullUrl: `${CDN}/listing-media/${name}/full.jpg?width=720&height=720&quality=82`, ...more });
+const listingPageFor = async (overrides) =>
+  (await request(fakeFetch({ [`/listings/${LISTING_ID}`]: json(200, listing(overrides)) }), LISTING_PATH)).body;
+/** What a visitor in `language` reads: the other languages' texts are hidden by the stylesheet. */
+const visibleText = (html, language) =>
+  html.slice(html.indexOf("<main"))
+    .replace(/<span data-l="([a-z]+)"[^>]*>([^<]*)<\/span>/gu, (_, code, text) => (code === language ? text : ""))
+    .replace(/<(?:svg|script)[\s\S]*?<\/(?:svg|script)>/gu, "")
+    .replace(/<[^>]+>/gu, "\n");
+
+test("a listing link shows the listing itself in the visitor's language, photos from the CDN, cover first", async () => {
+  const fetchImpl = fakeFetch({
+    [`/listings/${LISTING_ID}`]: json(200, listing({
+      condition: "used",
+      price: 34715000,
+      currency: "IQD",
+      seller: { id: SELLER_ID, name: "Rêbaz Hewramî", username: "rebaz.hewrami" },
+      images: [cdnPhoto("b", { sortIndex: 1 }), cdnPhoto("a", { sortIndex: 0, isCover: true }), { fullUrl: "https://evil.example/c.jpg", sortIndex: 2 }],
+    })),
+  });
+  const { body } = await request(fetchImpl, LISTING_PATH);
+  assert.equal(fetchImpl.calls.find(({ url }) => url.startsWith(API)).init.headers["X-App-Version"], "android/1.0.28");
+  const expected = {
+    ckb: [ltr("IQD ٣٤٬٧١٥٬٠٠٠"), "هەولێر · بەکارهاتوو", "پەیوەندی بە فرۆشیارەوە بکە"],
+    ku: [ltr("IQD 34.715.000"), "Hewlêr · Bikaranînî", "Têkilî bi firoşkar re"],
+    en: [ltr("IQD 34,715,000"), "Hewlêr · Used", "Contact seller"],
+    ar: [ltr("IQD ٣٤٬٧١٥٬٠٠٠"), "هەولێر · مستعمل", "التواصل مع البائع"],
+    tr: [ltr("IQD 34.715.000"), "Hewlêr · İkinci el", "Satıcıya ulaş"],
+    fa: [ltr("IQD ۳۴٬۷۱۵٬۰۰۰"), "هەولێر · کارکرده", "ارتباط با فروشنده"],
+  };
+  assert.deepEqual(Object.keys(WORDS), Object.keys(expected));
+  for (const [language, texts] of Object.entries(expected)) {
+    for (const text of texts) assert(visibleText(body, language).includes(text), `${language}: ${text}`);
+    assert(body.includes(`html[data-lang="${language}"] [data-l="${language}"]`), language);
+  }
+  assert(body.includes(">45,000 km.\n\nOne owner, full service history, no accidents. Call or message for details.</p>"));
+  assert.deepEqual([...body.matchAll(/<img src="([^"]+)"/gu)].map(([, url]) => url.replaceAll("&amp;", "&")), ["a", "b"].map((name) => cdnPhoto(name).fullUrl));
+  assert.equal(tag(body, "og:image:width"), "540");
+  assert(!body.includes("Rêbaz") && !body.includes("rebaz"), "the seller is not named");
+  assert.equal(title(body), `Toyota Corolla 2022, one owner · ${ltr("IQD 34,715,000")}`);
+});
+
+test("a listing without a price, a condition, photos or a description simply leaves them out", async () => {
+  const body = await listingPageFor({ price: null, condition: null, images: [], description: null, location: null });
+  assert(body.includes('<h1><bdi>Toyota Corolla 2022, one owner</bdi></h1>'));
+  for (const part of ['class="price"', 'class="facts"', 'class="photos"', 'class="about"', "undefined", "null"]) {
+    assert(!body.slice(body.indexOf("<body>")).includes(part), part);
+  }
+  // Toman and Syrian pounds sit on the other side of the amount in right-to-left languages, as in the app.
+  const toman = await listingPageFor({ price: 1500, currency: "IRR", priceUnit: "day" });
+  assert(visibleText(toman, "ckb").includes(`${ltr("تومان ١٬٥٠٠")} / ڕۆژ`));
+  assert(visibleText(toman, "en").includes(`${ltr("1,500 تومان")} / day`));
+});
+
+test("a seller's words cannot add markup to the listing page or reorder it", async () => {
+  const body = await listingPageFor({ title: `<img src=x>${RLO}"Sofa"`, description: `Line 1</p><script>alert(1)</script>\r\n${RLO}Line 2\n\n\n\nLine 3`, priceLabel: "<b>Call</b>" });
+  assert(body.includes("Line 1&lt;/p&gt;&lt;script&gt;alert(1)&lt;/script&gt;\nLine 2\n\nLine 3</p>"));
+  assert(body.includes('<h1><bdi>&lt;img src=x&gt;&quot;Sofa&quot;</bdi></h1>'));
+  assert(!body.includes("<b>Call") && !body.includes("<img src=x") && !body.includes(RLO));
+  assert.deepEqual([...body.matchAll(/<script[^>]*>/gu)].map(([script]) => script), ['<script src="/lang.js">', '<script src="/listing.js">']);
+});
+
+test("the listing's buttons lead to that listing: the app, or a store that hands its id to the app", async () => {
+  const body = (await listingPageFor()).replaceAll("&amp;", "&");
+  const publicId = compactUuid(LISTING_ID);
+  const play = `https://play.google.com/store/apps/details?id=krd.hemu.app&referrer=${encodeURIComponent(`utm_source=hemu.krd&utm_medium=listing&utm_content=${publicId}`)}`;
+  assert(body.includes(`<div data-for="android" data-play="${play}">`));
+  assert(body.includes(`<a class="cta" href="intent://hemu.krd${LISTING_PATH}#Intent;scheme=https;package=krd.hemu.app;S.browser_fallback_url=${encodeURIComponent(play)};end">`));
+  assert(body.includes('<a class="cta" href="https://apps.apple.com/app/id6805621903">'));
+  assert(body.includes(`<meta name="apple-itunes-app" content="app-id=6805621903, app-argument=https://hemu.krd${LISTING_PATH}" />`));
+  assert.equal(body.split(`href="${play}"`).length, 2, "the Google Play button of a computer");
+});
+
+test("a sold listing gets the sold page under its sold card, even when the site's page cannot be read", async () => {
+  for (const answer of [json(404, { code: "LISTING_SOLD" }), json(200, listing({ status: "sold" }))]) {
+    const { body } = await request(fakeFetch({ [`/listings/${LISTING_ID}`]: answer }), LISTING_PATH);
+    assert(body.includes(`>${WORDS.ckb.soldTitle}</span>`));
+    assert(!body.includes("data-play") && !body.includes('class="photos"'));
+    assert(title(body).startsWith("Sold"));
+  }
+  const answers = fakeFetch({ [`/listings/${LISTING_ID}`]: json(200, listing()) });
+  const withoutSite = async (url, init) => (String(url).endsWith("/index.html") ? new Response("", { status: 503 }) : answers(url, init));
+  const res = await request(withoutSite, LISTING_PATH);
+  assert.equal(title(res.body), `Toyota Corolla 2022, one owner · ${ltr("$18,500")}`);
+});
+
+test("/listing.js keeps the intent link in a browser, with a way out, and avoids it in an app's web view", async () => {
+  const script = await read("public/listing.js");
+  const run = (os, userAgent) => {
+    const button = { href: "intent://x", addEventListener: (type, fn) => { button[type] = fn; } };
+    const timers = [];
+    const document = {
+      documentElement: { getAttribute: () => os }, visibilityState: "visible", addEventListener: () => {},
+      querySelector: () => ({ getAttribute: () => "https://play.example", querySelector: () => button }),
+    };
+    const location = {};
+    vm.runInNewContext(script, { document, location, navigator: { userAgent }, addEventListener: () => {}, clearTimeout: () => {}, setTimeout: (fn) => timers.push(fn) });
+    return { button, document, location, timers };
+  };
+  const webView = run("android", "Mozilla/5.0 (Linux; Android 15; Pixel 10; wv) AppleWebKit/537.36 Instagram");
+  assert.equal(webView.button.href, "https://play.example");
+  const chrome = run("android", "Mozilla/5.0 (Linux; Android 15; Pixel 10) AppleWebKit/537.36 Chrome/140.0");
+  assert.equal(chrome.button.href, "intent://x");
+  assert.equal(chrome.timers.length, 0, "nothing happens before the tap");
+  chrome.button.click();
+  chrome.document.visibilityState = "hidden";
+  chrome.timers[0]();
+  assert.equal(chrome.location.href, undefined, "the app or Google Play opened");
+  chrome.document.visibilityState = "visible";
+  chrome.timers[0]();
+  assert.equal(chrome.location.href, "https://play.example");
+  assert.equal(run("ios", "Mozilla/5.0 (iPhone)").button.click, undefined);
+});
+
+test("not found in every backend serves the gone page with the not-found cache", async () => {
   const lines = [];
   const fetchImpl = fakeFetch({}, {});
   const res = await request(fetchImpl, LISTING_PATH, { backends: BOTH, log: (line) => lines.push(line) });
-  assert.equal(res.body, INDEX);
+  assertGone(res.body);
   assert.equal(res.headers["cache-control"], CACHE.notFound);
   assert.equal(prodCalls(fetchImpl).length + stagingCalls(fetchImpl).length, 2);
   assert.deepEqual(JSON.parse(lines[0]), { preview: "listing", outcome: "notFound", id: LISTING_ID, backend: null });

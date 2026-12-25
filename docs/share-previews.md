@@ -1,10 +1,11 @@
-# Link previews
+# Shared links
 
 Chat apps build a link card from a page's `<title>`, description, Open Graph
 and Twitter tags, without running its JavaScript. The function `sharepreview`
-(`functions/`) gives shared listing and profile links their own card. It serves
-the site's `index.html` with only those tags replaced. Visitors get the same
-page, and app links behave as before. The association files are unchanged.
+(`functions/`) gives shared listing and profile links their own card. A person
+without the app who opens a listing link gets [the listing's page](#listing-page).
+A profile link still serves the site's `index.html` with only the card's tags
+replaced. App links behave as before; the association files are unchanged.
 
 ## Routes
 
@@ -19,7 +20,7 @@ in `europe-west1`:
 
 Hosting serves exact static files before rewrites, so `/privacy`, `/terms`,
 `/data-deletion`, `/support`, `/auth/*`, `/.well-known/*`, `/og.jpg`,
-`/lang.js`, `/404.html` and `/assets/*` never reach the function. `/signup` is
+`/lang.js`, `/listing.js`, `/404.html` and `/assets/*` never reach the function. `/signup` is
 rewritten to `index.html` before the username rule. Any other path, such as
 `/listing/x` or `/listing/a/b`, keeps the old rewrites. The function applies the
 backend's full username rule: 3–20 characters, no `..`, `._` or `__`. It also
@@ -44,8 +45,40 @@ Cards are English; add a language as another entry in `LABELS` in
 An anonymous `GET /listings/{id}` returns `LISTING_SOLD` (404) for a sold
 listing. That error body has no title or photo, so a sold card names neither.
 Deleted, hidden, paused, expired and blocked items, and unknown ids, get
-`NOT_FOUND`. So do backend errors, timeouts and malformed ids. In each case the
-function serves `index.html` byte for byte, with HTTP 200 and the generic card.
+`NOT_FOUND`: a listing link then serves the "no longer available" page, and any
+other link `index.html` byte for byte. Backend errors, timeouts and malformed
+ids always serve `index.html`. All of them answer HTTP 200 with the generic card.
+
+## Listing page
+
+`functions/listing-page.mjs` renders the listing for a visitor who does not have
+hemû: price, title, city, condition, photos and description. It never shows the
+seller's name or whether they gave a phone number. The page is one CDN copy for
+everybody, so it holds each text in the six languages and each button for the
+three kinds of device; the stylesheet shows the ones `/lang.js` picked. Without
+scripts it reads in Soranî with both store buttons. Its wording copies the app's
+`locales/<language>/common.json`. It is `noindex`: a listing belongs to its
+seller, who can delete it at any time.
+
+The main button leads to the same listing in the app:
+
+- **Android.** An intent URL opens the listing in hemû. When the app is missing,
+  the browser goes to Google Play with the install referrer
+  `utm_source=hemu.krd&utm_medium=listing&utm_content=<compact id>`, which the app
+  reads on its first launch to open that listing (from version 1.0.39, mobile
+  `src/lib/installReferrer.ts`: change both together). `public/listing.js` uses
+  the Google Play link directly inside another app's web view.
+- **iPhone.** The App Store tells an app nothing about where an install came
+  from, so the page says to tap the link again once hemû is installed: the app
+  then opens the listing. Safari also draws Apple's own banner
+  (`apple-itunes-app`), whose button opens the listing when hemû is installed.
+- **Anything else.** Both store buttons.
+
+A sold, deleted or hidden listing gets a short page saying so, with a button to
+`/app`. Photos come from the image CDN `media.hemu.krd`, which the API uses for
+callers that announce app 1.0.28 or later, so the function sends that version.
+`firebase.json` allows their hosts in the page's content security policy: Hosting
+applies its own headers over the function's.
 
 ## Behaviour and safety
 
@@ -59,8 +92,8 @@ function serves `index.html` byte for byte, with HTTP 200 and the generic card.
   database region. Worst case is two timeouts, 5 s, plus the `index.html` read
   running alongside, well inside the function's 10 s limit.
 - Uses an image only when it comes from the public storage path of the backend
-  that answered. Signed URLs, other hosts and the other backend's host are
-  refused.
+  that answered, or from the image CDN in front of it. Signed URLs, other hosts
+  and the other backend's host are refused.
 - Every value is HTML-escaped (`& < > " '`) after control characters and bidi
   overrides are removed and whitespace is collapsed. Lengths are capped.
 - Answers only GET and HEAD (405 otherwise) and sets no cookies. It sets the
@@ -116,13 +149,15 @@ site with `npm run build`; no credentials are needed:
 // /tmp/serve.mjs
 import http from "node:http";
 import { readFile } from "node:fs/promises";
-import { createHandler, parseBackends } from "<repo>/functions/preview.mjs";
+import { createHandler } from "<repo>/functions/handler.mjs";
+import { parseBackends } from "<repo>/functions/preview.mjs";
 const page = await readFile("<repo>/dist/index.html", "utf8");
 http.createServer(createHandler({ backends: parseBackends("production,staging"), indexSource: async () => page }))
   .listen(5099, "127.0.0.1");
 ```
 
-Then `curl -s http://127.0.0.1:5099/listing/<compact id>`. `firebase emulators`
+Then `curl -s http://127.0.0.1:5099/listing/<compact id>`. To look at a listing
+page, serve `dist` for every other path too. `firebase emulators`
 does not emulate `run` rewrites, so it cannot replace this check.
 
 ## Deploy
@@ -154,8 +189,8 @@ owner must do the following, in this order:
    [Facebook Sharing Debugger](https://developers.facebook.com/tools/debug/),
    which also refreshes its cached card.
 
-Redeploy the function only when `functions/` changes. Hosting releases do not
-need it. To roll back, remove the three `run` rewrites and deploy Hosting. The
+Redeploy the function only when `functions/` changes, after the Hosting release
+that carries its scripts and headers. Hosting releases do not need it. To roll back, remove the three `run` rewrites and deploy Hosting. The
 function can stay deployed or be deleted with `firebase functions:delete
 sharepreview --region europe-west1`.
 

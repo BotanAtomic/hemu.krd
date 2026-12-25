@@ -3,7 +3,8 @@
 import { setGlobalOptions } from "firebase-functions/v2";
 import { onRequest } from "firebase-functions/v2/https";
 
-import { createHandler, parseBackends } from "./preview.mjs";
+import { createHandler } from "./handler.mjs";
+import { parseBackends } from "./preview.mjs";
 
 // Close to both backends (staging eu-west-1 Dublin, production eu-central-1
 // Frankfurt) and one of the regions Firebase recommends for Hosting rewrites.
