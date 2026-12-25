@@ -18,14 +18,13 @@ export const LISTING_HEADERS = Object.freeze({
   "X-Robots-Tag": "noindex",
 });
 
-/** The app's own wording (mobile locales/<language>/common.json), but for `installHint` and `appHint`, which only the site shows. */
+/** The app's own wording (mobile locales/<language>/common.json), but for `installHint`, which only the site shows. */
 export const WORDS = Object.freeze({
   ckb: {
     numberLocale: "ckb-IQ",
     rtl: true,
     contactSeller: "پەیوەندی بە فرۆشیارەوە بکە",
     installHint: "دوای دامەزراندنی ئەپی hemû، دووبارە کرتە لە هەمان بەستەر بکە بۆ کردنەوەی ئەم ڕیکلامە.",
-    appHint: "ئەپی hemû ئێستا بۆ iPhone و Android بەردەستە.",
     availableNow: "ئێستا بەردەستە",
     soldTitle: "ئەم ڕیکلامە فرۆشراوە",
     soldBody: "چیتر بەردەست نییە.",
@@ -57,7 +56,6 @@ export const WORDS = Object.freeze({
     rtl: false,
     contactSeller: "Têkilî bi firoşkar re",
     installHint: "Piştî ku te hemû saz kir, dîsa li heman girêdanê bitikîne da ku ev reklam vebe.",
-    appHint: "Sepana hemû niha ji bo iPhone û Androidê berdest e.",
     availableNow: "Niha berdest e",
     soldTitle: "Ev reklam hatiye firotin",
     soldBody: "Êdî berdest nîne.",
@@ -89,7 +87,6 @@ export const WORDS = Object.freeze({
     rtl: false,
     contactSeller: "Contact seller",
     installHint: "Once hemû is installed, tap the same link again to open this listing.",
-    appHint: "hemû is available now on iPhone and Android.",
     availableNow: "Available now",
     soldTitle: "This listing is sold",
     soldBody: "It’s no longer available.",
@@ -121,7 +118,6 @@ export const WORDS = Object.freeze({
     rtl: true,
     contactSeller: "التواصل مع البائع",
     installHint: "بعد تثبيت hemû، اضغط على الرابط نفسه مرة أخرى لفتح هذا الإعلان.",
-    appHint: "تطبيق hemû متوفر الآن على iPhone وAndroid.",
     availableNow: "متوفر الآن",
     soldTitle: "هذا الإعلان مُباع",
     soldBody: "لم يعد متاحًا.",
@@ -153,7 +149,6 @@ export const WORDS = Object.freeze({
     rtl: false,
     contactSeller: "Satıcıya ulaş",
     installHint: "hemû’yu yükledikten sonra bu ilanı açmak için aynı bağlantıya tekrar dokun.",
-    appHint: "hemû uygulaması artık iPhone ve Android’de.",
     availableNow: "Şimdi yayında",
     soldTitle: "Bu ilan satıldı",
     soldBody: "Artık mevcut değil.",
@@ -185,7 +180,6 @@ export const WORDS = Object.freeze({
     rtl: true,
     contactSeller: "ارتباط با فروشنده",
     installHint: "بعد از نصب hemû، دوباره روی همان پیوند بزن تا این آگهی باز شود.",
-    appHint: "اپلیکیشن hemû اکنون برای iPhone و Android در دسترس است.",
     availableNow: "اکنون در دسترس",
     soldTitle: "این آگهی فروخته شده است",
     soldBody: "دیگر موجود نیست.",
@@ -362,7 +356,7 @@ export function listingPage({ listing, photos, card }) {
         ${contactButton(APP_STORE, (words) => words.installHint)}
       </div>
       <div data-for="android" data-play="${escapeHtml(googlePlay(publicId))}">
-        ${contactButton(androidIntent(publicId), (words) => words.appHint)}
+        ${contactButton(androidIntent(publicId), (words) => words.installHint)}
       </div>
       <div data-for="any">
         <div class="stores">${storeButton(APP_STORE, "apple", "App Store")}${storeButton(googlePlay(publicId), "play", "Google Play")}</div>

@@ -69,9 +69,10 @@ The main button leads to the same listing in the app:
   `src/lib/installReferrer.ts`: change both together). `public/listing.js` uses
   the Google Play link directly inside another app's web view.
 - **iPhone.** The App Store tells an app nothing about where an install came
-  from, so the page says to tap the link again once hemû is installed: the app
-  then opens the listing. Safari also draws Apple's own banner
-  (`apple-itunes-app`), whose button opens the listing when hemû is installed.
+  from. Safari draws Apple's own banner (`apple-itunes-app`), whose button opens
+  the listing when hemû is installed.
+- **Both** say under the button to tap the link again once hemû is installed: the
+  app then opens the listing, whatever the store passed on.
 - **Anything else.** Both store buttons.
 
 A sold, deleted or hidden listing gets a short page saying so, with a button to
@@ -106,9 +107,10 @@ applies its own headers over the function's.
   `hemu-fd2f4.firebaseapp.com` and `hemu-fd2f4--*.web.app` are allowed;
   anything else uses `hemu.krd`. Each instance keeps a copy for 5 minutes,
   and a stale copy when Hosting cannot be read. A cold instance that cannot
-  read the page serves a minimal generic page, uncached.
-- CDN caching, by outcome. "Error" means a 5xx, 429, network failure,
-  timeout, malformed JSON or oversized reply from a backend.
+  read the page serves a minimal generic page, uncached. A listing's own page,
+  sold and gone included, does not need it.
+- CDN caching, by outcome. "Error" means a 5xx, 401, 403, 408, 429,
+  network failure, timeout, malformed JSON or oversized reply from a backend.
 
   | Outcome | `Cache-Control` |
   | --- | --- |
@@ -131,8 +133,8 @@ empty value or item, or a repeated name fails at startup. A single name works.
 Unset means `production,staging`.
 
 For a listing id, a profile id or a username, the first backend that has the
-item wins, so a username in both is production's. A not-found (404, other 4xx
-except 429, a hidden or mismatched payload) moves on to the next backend. A
+item wins, so a username in both is production's. A not-found (400, 404,
+410, 422, a hidden or mismatched payload) moves on to the next backend. A
 sold listing (`LISTING_SOLD`) is a definitive answer and does not move on. An
 error also moves on, so a production hiccup does not break staging links, but
 the response is then cached briefly (table above). Nothing needs switching at

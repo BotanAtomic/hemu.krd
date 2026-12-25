@@ -290,6 +290,8 @@ test("a listing nobody can see gets its own page, a failure the site's page unch
     ["wrong id", json(200, listing({ id: SELLER_ID })), CACHE.notFound],
     ["server error", json(500, { code: "INTERNAL_ERROR" }), CACHE.error],
     ["rate limited", json(429, { code: "RATE_LIMITED" }), CACHE.error],
+    ["refused", json(403, {}), CACHE.error],
+    ["request timeout", json(408, {}), CACHE.error],
     ["bad request", json(400, { code: "VALIDATION_ERROR" }), CACHE.notFound],
     ["not JSON", new Response("<html>", { status: 200 }), CACHE.error],
     ["too large", new Response("x".repeat(300 * 1024), { status: 200 }), CACHE.error],
@@ -536,6 +538,7 @@ test("the listing's buttons lead to that listing: the app, or a store that hands
   assert(body.includes('<a class="cta" href="https://apps.apple.com/app/id6805621903">'));
   assert(body.includes(`<meta name="apple-itunes-app" content="app-id=6805621903, app-argument=https://hemu.krd${LISTING_PATH}" />`));
   assert.equal(body.split(`href="${play}"`).length, 2, "the Google Play button of a computer");
+  assert.equal(body.split(WORDS.en.installHint).length, 3, "both phones are told to come back to the link");
 });
 
 test("a sold listing gets the sold page under its sold card, even when the site's page cannot be read", async () => {
@@ -545,10 +548,15 @@ test("a sold listing gets the sold page under its sold card, even when the site'
     assert(!body.includes("data-play") && !body.includes('class="photos"'));
     assert(title(body).startsWith("Sold"));
   }
-  const answers = fakeFetch({ [`/listings/${LISTING_ID}`]: json(200, listing()) });
-  const withoutSite = async (url, init) => (String(url).endsWith("/index.html") ? new Response("", { status: 503 }) : answers(url, init));
-  const res = await request(withoutSite, LISTING_PATH);
-  assert.equal(title(res.body), `Toyota Corolla 2022, one owner · ${ltr("$18,500")}`);
+  const withoutSite = (answer) => {
+    const answers = fakeFetch({ [`/listings/${LISTING_ID}`]: answer });
+    return request(async (url, init) => (String(url).endsWith("/index.html") ? new Response("", { status: 503 }) : answers(url, init)), LISTING_PATH);
+  };
+  assert.equal(title((await withoutSite(json(200, listing()))).body), `Toyota Corolla 2022, one owner · ${ltr("$18,500")}`);
+  const sold = await withoutSite(json(404, { code: "LISTING_SOLD" }));
+  assert(sold.body.includes(`>${WORDS.ckb.soldTitle}</span>`) && title(sold.body).startsWith("Sold"));
+  const gone = await withoutSite(json(404, { code: "NOT_FOUND" }));
+  assert(gone.body.includes(`>${WORDS.ckb.goneTitle}</span>`) && title(gone.body).startsWith("hemû"));
 });
 
 test("/listing.js keeps the intent link in a browser, with a way out, and avoids it in an app's web view", async () => {

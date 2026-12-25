@@ -523,8 +523,8 @@ export async function fetchPublic(backend, path, fetchImpl = fetch, timeoutMs = 
       }
       return { status: "notFound", code };
     }
-    // Rate limiting is transient, not an answer about the item.
-    return { status: response.status >= 400 && response.status < 500 && response.status !== 429 ? "notFound" : "error", code: "HTTP" };
+    // Only these answer about the item. Any other refusal (401, 403, 408, 429) can pass, and must not call a listing gone.
+    return { status: [400, 410, 422].includes(response.status) ? "notFound" : "error", code: "HTTP" };
   } catch {
     return { status: "error" };
   }

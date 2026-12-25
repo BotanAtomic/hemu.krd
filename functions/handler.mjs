@@ -55,13 +55,13 @@ export function createHandler({ backends, fetchImpl = fetch, indexSource = creat
         send(200, resolved.cache, listingPage(resolved), LISTING_HEADERS);
         return;
       }
-      if (html === null) {
-        send(200, CACHE.unavailable, UNAVAILABLE_PAGE);
+      if (route?.kind === "listing" && resolved.outcome !== "error") {
+        const tags = resolved.card ? renderTags(resolved.card) : siteTags(html ?? UNAVAILABLE_PAGE);
+        send(200, resolved.cache, goneListingPage({ sold: resolved.outcome === "sold", tags }), LISTING_HEADERS);
         return;
       }
-      if (route?.kind === "listing" && resolved.outcome !== "error") {
-        const tags = resolved.card ? renderTags(resolved.card) : siteTags(html);
-        send(200, resolved.cache, goneListingPage({ sold: resolved.outcome === "sold", tags }), LISTING_HEADERS);
+      if (html === null) {
+        send(200, CACHE.unavailable, UNAVAILABLE_PAGE);
         return;
       }
       // No card, or an index.html without the expected tags: the page exactly as Hosting serves it.
