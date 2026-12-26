@@ -49,6 +49,19 @@ function client(answer, backends = both) {
   return { calls, logs, get };
 }
 
+test("Hosting cannot replace catalog freshness or click privacy with the five-minute site default", async () => {
+  const { get } = client(() => json(stock));
+  const siteRule = hosting.headers.findIndex((rule) => rule.source === "**");
+  for (const [source, path] of [["/*/erbil/**", url], ["/sitemap.xml", "/sitemap.xml"], ["/catalog-click/**", "/catalog-click/listing/en/cars"]]) {
+    const index = hosting.headers.findIndex((rule) => rule.source === source);
+    assert(index > siteRule, source);
+    const cache = hosting.headers[index].headers.find(({ key }) => key === "Cache-Control");
+    const page = await get(path, "HEAD");
+    assert.equal(cache.value, page.headers["Cache-Control"]);
+    assert.equal(cache.value, source === "/catalog-click/**" ? "no-store" : "public, max-age=30, s-maxage=60");
+  }
+});
+
 test("six server-rendered, mutually linked languages share production reads and use a strict local catalog CSP", async () => {
   const { get, calls, logs } = client((query) => query.has("cursor") ? json(stock.slice(1), "second_page") : json([stock[0]], "after_first"));
   const langs = ["ckb", "ku", "en", "ar", "tr", "fa"];
