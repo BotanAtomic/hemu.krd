@@ -34,6 +34,11 @@ the production API first and falls back to staging (`HEMU_BACKENDS` in
 [Shared links](docs/share-previews.md) for its configuration, local testing,
 deployment (Blaze plan) and cost.
 
+Vite builds a static home at `/<language>/home` for each of `ckb`, `ku`, `en`,
+`ar`, `tr` and `fa`. Each one uses the shared tour template, translations and
+assets. A direct link keeps its language. `/` still chooses one automatically.
+The two-segment paths leave root usernames such as `/ckb` available.
+
 The same function serves the [public Erbil catalog](docs/share-previews.md#public-catalog)
 at `/<language>/erbil/cars`, its three makes, houses and apartments-for-rent.
 These collections and /sitemap.xml use only the production API. The landing

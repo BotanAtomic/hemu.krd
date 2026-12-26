@@ -150,7 +150,7 @@ export function catalogPage({ lang, slug, data, cursor, robots }) {
 </head>
 <body>
   <header>
-    <a href="/" aria-label="hemû · ${t.home}">${WORDMARK}</a>
+    <a href="/${lang}/home" aria-label="hemû · ${t.home}">${WORDMARK}</a>
     <details><summary>${t.name}</summary><nav>${menu}</nav></details>
   </header>
   <main>

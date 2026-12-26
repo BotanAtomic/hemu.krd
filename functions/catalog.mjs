@@ -116,7 +116,11 @@ async function load(slug, cursor, fetchImpl) {
 }
 
 function sitemap(slugs) {
-  const urls = ["/", ...slugs.flatMap((slug) => languages.map((lang) => `/${lang}/erbil/${slug}`))];
+  const urls = [
+    "/",
+    ...languages.map((lang) => `/${lang}/home`),
+    ...slugs.flatMap((slug) => languages.map((lang) => `/${lang}/erbil/${slug}`)),
+  ];
   return `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
 ${urls.map((path) => `  <url><loc>${SITE_ORIGIN}${path}</loc></url>`).join("\n")}
