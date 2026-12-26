@@ -277,6 +277,7 @@ html[data-moved] .hint{ opacity:0 }
 .foot a{ text-decoration:none; padding:6px 0; display:inline-block }
 .foot a:hover{ text-decoration:underline }
 .foot span{ padding:6px 0; user-select:all }
+.foot .languages{ width:100%; display:flex; flex-wrap:wrap; justify-content:center; gap:0 16px }
 .foot .mail{ direction:ltr }
 
 @media (min-height:1000px) and (max-width:859px){ .rig > *{ max-height:calc(800px * var(--ss)) } }
@@ -418,3 +419,14 @@ a.store,a.get-android{ cursor:pointer; text-decoration:none }
   .sp-fill{ animation:none !important; clip-path:none !important }
 }
 
+/* Without the scroll controller, read the tour in order and use the language links in the footer. */
+@media (scripting:none){
+  .tour,.stage,.captions{ height:auto }
+  .stage{ display:block; position:relative }
+  .phone-area,.stage .floats,.language-control,.veil{ display:none }
+  .captions .cap{ position:relative; padding:24px 0; align-items:center; text-align:center; visibility:visible; pointer-events:auto }
+  .captions .cap > *{ opacity:1; transform:none; --fg:var(--ink); --fg2:var(--muted) }
+  .captions .body{ display:block }
+  .hero .stores{ justify-content:center }
+  .outro{ margin-top:0; min-height:0 }
+}

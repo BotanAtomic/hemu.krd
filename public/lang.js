@@ -6,9 +6,12 @@
   var rtl = { ckb: 1, ar: 1, fa: 1 };
   var known = { ckb: 1, ku: 1, en: 1, ar: 1, tr: 1, fa: 1 };
   var byLocale = { ckb: 'ckb', ku: 'ku', en: 'en', ar: 'ckb', tr: 'tr', fa: 'fa' };
-  var lang = 'ckb';
+  var root = document.documentElement;
+  // A shared language URL wins without overwriting the visitor's preference.
+  var fixed = root.dataset && root.dataset.home;
+  var lang = fixed || 'ckb';
   try {
-    var saved = localStorage.getItem('hemu-lang');
+    var saved = fixed || localStorage.getItem('hemu-lang');
     var zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
     if (saved && known[saved] === 1) {
       lang = saved;
@@ -25,7 +28,6 @@
       }
     }
   } catch (e) {}
-  var root = document.documentElement;
   root.lang = lang;
   root.dir = rtl[lang] ? 'rtl' : 'ltr';
   root.setAttribute('data-lang', lang);
@@ -36,7 +38,7 @@
   if (os) root.setAttribute('data-os', os);
   // index.html is drawn in Sorani; hide its text until src/main.ts has
   // translated it, so nobody sees the wrong language flash.
-  if (lang !== 'ckb') root.className += ' lang-pending';
+  if (!fixed && lang !== 'ckb') root.className += ' lang-pending';
   // the opening card (index.html .splash) shows only where scripts run; src/main.ts lifts it
   root.className += ' splashing';
 })();
