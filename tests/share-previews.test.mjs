@@ -579,7 +579,7 @@ test("a seller link shows the seller and their listings in the visitor's languag
     ku: ["Hewlêr · Ji 2026 ve endam e", "19 reklam · 2 firotî"],
     en: ["Hewlêr · Member since 2026", "19 listings · 2 sold", "Contact seller"],
     ar: ["عضو منذ ٢٠٢٦", "١٩ إعلانًا · ٢ مباعة"],
-    tr: ["2026&#39;den beri üye", "19 ilan · 2 satılan"],
+    tr: ["2026 yılından beri üye", "19 ilan · 2 satılan"],
     fa: ["عضو از ۲۰۲۶", "۱۹ آگهی · ۲ فروخته‌شده"],
   };
   assert.deepEqual(Object.keys(SELLER_WORDS), Object.keys(WORDS));

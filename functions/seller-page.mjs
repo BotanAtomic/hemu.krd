@@ -6,7 +6,11 @@
 import { appBanner, appFooter, localized, page, placeName } from "./listing-page.mjs";
 import { compactUuid, escapeHtml, formatPrice, renderTags, shareableUsername, truncate } from "./preview.mjs";
 
-/** The app's own wording (mobile locales/<language>/common.json); `sold` follows a number, so it starts in lower case. */
+/**
+ * The app's own wording (mobile locales/<language>/common.json); `sold` follows a number, so it starts in lower case.
+ * Two texts differ from the app on purpose: `tr.memberSince`, whose suffix must suit every year, and `ku.empty`,
+ * which says "reklam". Soranî always stays the app's.
+ */
 export const SELLER_WORDS = Object.freeze({
   ckb: {
     memberSince: (year) => `ئەندام لە ساڵی ${year}ەوە`,
@@ -18,7 +22,7 @@ export const SELLER_WORDS = Object.freeze({
     memberSince: (year) => `Ji ${year} ve endam e`,
     listings: { other: (n) => `${n} reklam` },
     sold: "firotî",
-    empty: "Niha tiştek nehatiye lîstekirin",
+    empty: "Niha reklam tune ne",
   },
   en: {
     memberSince: (year) => `Member since ${year}`,
@@ -40,7 +44,7 @@ export const SELLER_WORDS = Object.freeze({
     empty: "لا توجد إعلانات الآن",
   },
   tr: {
-    memberSince: (year) => `${year}'den beri üye`,
+    memberSince: (year) => `${year} yılından beri üye`,
     listings: { other: (n) => `${n} ilan` },
     sold: "satılan",
     empty: "Şu anda ilan yok",
