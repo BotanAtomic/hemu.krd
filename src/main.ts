@@ -1,10 +1,10 @@
 import './styles.css';
 import { PIECES } from './pieces';
+import { STEPS, type Step, type Tone } from './tour';
 import { LANGS, T, pageLang } from './translations';
 import type { Lang } from './translations';
 
-// Hashed URLs of every language's screens; the Sorani Home screen is also named
-// directly in index.html so the browser can fetch it before this module runs.
+// Each page also names its first screen in the HTML so the browser can start fetching it early.
 const screenUrls = import.meta.glob<string>('./assets/screens/*.webp', {
   eager: true,
   query: '?url',
@@ -12,36 +12,6 @@ const screenUrls = import.meta.glob<string>('./assets/screens/*.webp', {
 });
 const screenUrl = (name: string, lang: Lang) => screenUrls[`./assets/screens/${name}-${lang}.webp`];
 
-// How a screen arrives: pushed from the side, rising as a sheet or as the camera, or at once, as a tab does.
-type Kind = 'modal' | 'sheet' | 'push' | 'tab';
-type Tone = 'canvas' | 'orange' | 'tint' | 'night';
-interface Step {
-  /** the app screen: src/assets/screens/<name>-<language>.webp, with its lifting parts in src/pieces.ts */
-  name: string;
-  /** its caption: the store headline it shares, T[lang].steps[at - 1] in src/translations.ts (0: the page's headline) */
-  at: number;
-  tone: Tone;
-  kind?: Kind;
-  /** the step whose screen this one is shown over, as the app would */
-  over?: number;
-  /** Where the part that moves begins, in % of the screen height: under the status bar, or the top of the sheet. A
-   *  screen that covers everything (the camera) moves whole. */
-  cut?: number;
-}
-// The tour is one visit to the app, so that every screen arrives the way it would on a phone: the city sheet rises
-// over Home (its picture is drawn over Home), then the filter sheet; applying it opens the search results, with the
-// alert for that saved search; the white Mercedes there opens, then the chat with its seller, then his profile, and the
-// camera covers everything.
-const STEPS: Step[] = [
-  { name: '01-home', at: 0, tone: 'canvas' },
-  { name: '08-cities', at: 7, kind: 'sheet', over: 0, tone: 'canvas', cut: 7.7 },
-  { name: '03-filters', at: 2, kind: 'sheet', over: 0, tone: 'canvas', cut: 7.5 },
-  { name: '09-results', at: 5, kind: 'tab', tone: 'canvas', cut: 5.9 },
-  { name: '05-listing', at: 4, kind: 'push', over: 3, tone: 'canvas', cut: 5.9 },
-  { name: '10-chat', at: 3, kind: 'push', over: 4, tone: 'canvas', cut: 5.9 },
-  { name: '11-seller', at: 6, kind: 'push', over: 5, tone: 'canvas', cut: 5.9 },
-  { name: '02-sell', at: 1, kind: 'modal', over: 6, tone: 'canvas' },
-];
 // The English city sheet starts lower than the others.
 const cutFor = (step: Step, lang: Lang) => (step.name === '08-cities' && lang === 'en' ? 11.7 : step.cut);
 // the screens on the phone at step i, from the bottom up: those it is shown over, then its own
@@ -115,18 +85,11 @@ const smooth = (a: number, b: number, v: number) => {
   return t * t * (3 - 2 * t);
 };
 
-// ----- the parts that only exist while scrolling: captions and screens 2 to 8 -----
-const caps = [$('.cap')];
+// All captions are in the HTML. The remaining screens load as the tour starts.
+const caps = [...captions.querySelectorAll<HTMLElement>('.cap')];
 const shots = [$('.s')];
 STEPS.forEach((step, i) => {
   if (i === 0) return;
-  const cap = document.createElement('section');
-  cap.className = 'cap';
-  cap.dataset.tone = step.tone;
-  cap.setAttribute('aria-hidden', 'true');
-  cap.innerHTML = '<h2></h2><p class="body"></p>';
-  captions.appendChild(cap);
-  caps.push(cap);
   const shot = document.createElement('div');
   shot.className = 's';
   shot.dataset.kind = step.kind;
@@ -341,6 +304,7 @@ function applyLang() {
   select.value = lang;
   $('#languageName').textContent = meta.name;
   select.setAttribute('aria-label', t.languageLabel);
+  $('.languages').setAttribute('aria-label', t.languageLabel);
   for (const store of document.querySelectorAll<HTMLElement>('[data-store]')) {
     store.setAttribute('aria-label', `${store.dataset.store} — ${t.availableNow}`);
   }
@@ -353,12 +317,32 @@ function applyLang() {
   buildPieces();
   root.classList.remove('lang-pending');
 }
-select.addEventListener('change', () => {
-  lang = select.value as Lang;
+function rememberLanguage(choice: string) {
   try {
-    localStorage.setItem('hemu-lang', lang);
+    localStorage.setItem('hemu-lang', choice);
   } catch {
     // Private mode: the choice just will not be remembered.
+  }
+}
+for (const link of document.querySelectorAll<HTMLAnchorElement>('.languages a')) {
+  link.addEventListener('click', () => rememberLanguage(link.lang));
+}
+select.addEventListener('change', () => {
+  lang = select.value as Lang;
+  rememberLanguage(lang);
+  // Keep the current tour step. Shared profiles, signups and listing fallbacks keep their own URL.
+  if (root.dataset.home || location.pathname === '/' || location.pathname === '/index.html') {
+    root.dataset.home = lang;
+    const path = `/${lang}/home`;
+    history.replaceState(history.state, '', path + location.search + location.hash);
+    const url = `https://hemu.krd${path}`;
+    const t = T[lang];
+    $<HTMLLinkElement>('link[rel="canonical"]').href = url;
+    $<HTMLMetaElement>('meta[property="og:url"]').content = url;
+    $<HTMLMetaElement>('meta[property="og:title"]').content = t.pageTitle ?? `hemû — ${t.headline}`;
+    for (const meta of document.querySelectorAll<HTMLMetaElement>('meta[name="description"], meta[property="og:description"]')) {
+      meta.content = `${t.subheadline} ${t.downloadHint}`;
+    }
   }
   applyLang();
   measure();
@@ -540,7 +524,9 @@ function frame(now: number) {
 
   // pose: a spring, slightly under-damped, so the phone arrives at each pose with a little life. Once arrived, nothing
   // moves and nothing is drawn again until the next scroll.
-  const tgt: Pose = reduced ? [...STILL] : poseAt(p);
+  // The narrow opening needs room for the headline even when motion is reduced.
+  const still = !wideMq.matches && shown === 0 ? NARROW[0] : STILL;
+  const tgt: Pose = reduced ? [...still] : poseAt(p);
   tgt[1] *= side;
   tgt[2] *= side;
   if (!reduced) {
@@ -693,7 +679,7 @@ document.addEventListener('visibilitychange', () => {
 });
 
 // The phone shows the outline of the Home screen (index.html, .screen.wait) until the visitor's own Home screen is
-// downloaded and decoded; in another language than Soranî that is not the one index.html names, so nothing is swapped.
+// downloaded and decoded. On the automatic home it can differ from the one named in the HTML.
 applyLang();
 measure();
 root.classList.add('steps');

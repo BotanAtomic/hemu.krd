@@ -163,6 +163,12 @@
       { "source": "/download", "destination": "/app", "type": 301 }
     ],
     "rewrites": [
+      { "source": "/ckb/home", "destination": "/ckb/home.html" },
+      { "source": "/ku/home", "destination": "/ku/home.html" },
+      { "source": "/en/home", "destination": "/en/home.html" },
+      { "source": "/ar/home", "destination": "/ar/home.html" },
+      { "source": "/tr/home", "destination": "/tr/home.html" },
+      { "source": "/fa/home", "destination": "/fa/home.html" },
       {
         "source": "/app",
         "destination": "/app/index.html"

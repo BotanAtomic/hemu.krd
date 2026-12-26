@@ -73,6 +73,7 @@ test("six server-rendered, mutually linked languages share production reads and 
     assert.equal(page.headers["Content-Security-Policy"], hosting.headers.find((rule) => rule.source === "/*/erbil/**").headers[0].value);
     assert(!page.headers["Content-Security-Policy"].includes(new URL(BACKENDS.staging.apiUrl).host));
     assert(page.body.includes(`<html lang="${lang}" dir="${["ckb", "ar", "fa"].includes(lang) ? "rtl" : "ltr"}">`));
+    assert(page.body.includes(`<a href="/${lang}/home" aria-label="hemû`));
     assert(page.body.includes(`rel="canonical" href="https://hemu.krd/${lang}/erbil/cars"`));
     for (const tag of ["ku-Arab", "ku-Latn", "en", "ar", "tr", "fa", "x-default"]) {
       assert(page.body.includes(`rel="alternate" hreflang="${tag}"`));
@@ -158,7 +159,11 @@ test("sitemap includes only qualified combinations and their languages, never sh
   });
   const map = await get("/sitemap.xml");
   assert.equal(map.headers["Content-Type"], "application/xml; charset=utf-8");
-  assert.equal(map.body.match(/<loc>/gu).length, 19);
+  assert.equal(map.body.match(/<loc>/gu).length, 25);
+  assert(map.body.includes("<loc>https://hemu.krd/</loc>"));
+  for (const lang of ["ckb", "ku", "en", "ar", "tr", "fa"]) {
+    assert(map.body.includes(`<loc>https://hemu.krd/${lang}/home</loc>`));
+  }
   assert(map.body.includes("<loc>https://hemu.krd/ckb/erbil/cars/toyota</loc>"));
   assert(map.body.includes("<loc>https://hemu.krd/ar/erbil/houses</loc>"));
   assert(!/apartments|kia|hyundai|\/listing\/|\/u\/|cursor|seller/iu.test(map.body));

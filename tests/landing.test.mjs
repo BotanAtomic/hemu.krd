@@ -2,13 +2,14 @@ import assert from "node:assert/strict";
 import { readFile, stat } from "node:fs/promises";
 import test from "node:test";
 import vm from "node:vm";
+import { renderHome } from "../src/home.ts";
 import { LANGS, T } from "../src/translations.ts";
 
 const read = (path) => readFile(new URL(`../${path}`, import.meta.url), "utf8");
 const decode = (value) => value.replace(/&amp;/gu, "&");
 
-function detect({ saved, zone = "Europe/Paris", languages = ["en-US"], throws = false }) {
-  const root = { className: "", attrs: {}, setAttribute(k, v) { this.attrs[k] = v; } };
+function detect({ home, saved, zone = "Europe/Paris", languages = ["en-US"], throws = false }) {
+  const root = { dataset: { home }, className: "", attrs: {}, setAttribute(k, v) { this.attrs[k] = v; } };
   const context = {
     document: { documentElement: root },
     localStorage: { getItem: () => { if (throws) throw new Error("blocked"); return saved ?? null; } },
@@ -41,6 +42,56 @@ test("lang.js picks the same language as before: saved, Sorani time zone, locale
     assert.equal(root.dir, LANGS[lang].dir);
     assert.equal(root.lang, LANGS[lang].tag);
     assert.equal(/lang-pending/u.test(root.className), lang !== "ckb");
+  }
+});
+
+test("a shared home stays in its own language despite a saved choice, time zone or blocked storage", async () => {
+  for (const home of Object.keys(LANGS)) {
+    for (const throws of [true, false]) {
+      const root = await detect({ home, saved: home === "en" ? "ar" : "en", zone: "Asia/Baghdad", throws });
+      assert.equal(root.lang, home);
+      assert.equal(root.dir, LANGS[home].dir);
+      assert.doesNotMatch(root.className, /lang-pending/u);
+    }
+  }
+});
+
+test("each home has complete copy, a matching screen and reciprocal language links without JavaScript", async () => {
+  const template = await read("index.html");
+  const tags = { ckb: "ku-Arab", ku: "ku-Latn", en: "en", ar: "ar", tr: "tr", fa: "fa" };
+  for (const lang of [undefined, ...Object.keys(LANGS)]) {
+    const html = decode(renderHome(template, lang));
+    const url = lang ? `https://hemu.krd/${lang}/home` : "https://hemu.krd/";
+    assert.equal(html.match(/rel="canonical"/gu).length, 1);
+    assert(html.includes(`rel="canonical" href="${url}"`));
+    assert(html.includes(`property="og:url" content="${url}"`));
+    assert.equal(html.match(/rel="alternate"/gu).length, 7);
+    assert(html.includes('hreflang="x-default" href="https://hemu.krd/"'));
+    for (const [l, tag] of Object.entries(tags)) {
+      assert(html.includes(`hreflang="${tag}" href="https://hemu.krd/${l}/home"`));
+      assert(html.includes(`href="/${l}/home">${LANGS[l].name}</a>`));
+    }
+    assert(!html.includes("noindex"));
+    if (!lang) {
+      assert(!html.includes("data-home="));
+      continue;
+    }
+    const t = T[lang];
+    const title = t.pageTitle ?? `hemû — ${t.headline}`;
+    assert(html.includes(`<html lang="${lang}" dir="${LANGS[lang].dir}" data-lang="${lang}" data-home="${lang}">`));
+    assert(html.includes(`<title>${title}</title>`));
+    assert(html.includes(`property="og:title" content="${title}"`));
+    for (const attr of ['property="og:description"', 'name="description"']) {
+      assert(html.includes(`${attr} content="${t.subheadline} ${t.downloadHint}"`));
+    }
+    assert(html.includes(`<h1 data-t="headline">${t.headline}</h1>`));
+    assert(html.includes(`href="/${lang}/erbil/cars" data-t="browse">${t.browse}</a>`));
+    assert(html.includes(`src="/src/assets/screens/01-home-${lang}.webp"`));
+    assert(html.includes(`<option value="${lang}" selected>${LANGS[lang].name}</option>`));
+    assert.equal(html.match(/ selected>/gu).length, 1);
+    assert(html.includes(`<select id="language" aria-label="${t.languageLabel}">`));
+    assert.equal(html.split(` — ${t.availableNow}"`).length - 1, 6);
+    for (const step of t.steps) assert(html.includes(`<h2>${step.title}</h2><p class="body">${step.body}</p>`));
   }
 });
 

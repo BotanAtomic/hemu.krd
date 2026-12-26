@@ -164,10 +164,11 @@ export const T: Record<Lang, Strings> = {
 const DEFAULT_LANG: Lang = 'ckb';
 
 /**
- * The language /lang.js picked before first paint (saved choice, Sorani-region
- * time zone, browser locale, then Sorani). /lang.js is the only detector.
+ * A fixed home takes precedence even with a cached /lang.js. On the automatic
+ * home and /app, use the language that /lang.js picked before first paint.
  */
 export function pageLang(): Lang {
-  const lang = document.documentElement.dataset.lang;
+  const { home, lang: detected } = document.documentElement.dataset;
+  const lang = home ?? detected;
   return lang && lang in LANGS ? (lang as Lang) : DEFAULT_LANG;
 }

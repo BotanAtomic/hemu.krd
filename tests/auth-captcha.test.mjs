@@ -800,13 +800,15 @@ test("iOS keeps all site-owned pages and static assets in the browser before the
     "/assets/index-abc123.js",
     "/robots.txt",
     "/sitemap.xml",
+    ...["ckb", "ku", "en", "ar", "tr", "fa"].map((lang) => `/${lang}/home`),
+    "/en/home.html",
     "/en/erbil/cars",
     "/ckb/erbil/cars/toyota",
     "/404.html",
   ]) {
     assert.equal(firstMatch(path)?.exclude, true, path);
   }
-  for (const path of ["/seller.one", "/listing/123", "/u/123", "/signup"]) {
+  for (const path of ["/seller.one", "/ckb", "/listing/123", "/u/123", "/signup"]) {
     assert.notEqual(firstMatch(path)?.exclude, true, path);
   }
 });
