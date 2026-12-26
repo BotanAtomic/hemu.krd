@@ -25,6 +25,7 @@
           { "/": "/legal.css", "exclude": true },
           { "/": "/lang.js", "exclude": true },
           { "/": "/assets/*", "exclude": true },
+          { "/": "/*/erbil/*", "exclude": true },
           { "/": "/robots.txt", "exclude": true },
           { "/": "/sitemap.xml", "exclude": true },
           { "/": "/404.html", "exclude": true },

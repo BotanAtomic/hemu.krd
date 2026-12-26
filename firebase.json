@@ -34,6 +34,15 @@
         ]
       },
       {
+        "source": "/*/erbil/**",
+        "headers": [
+          {
+            "key": "Content-Security-Policy",
+            "value": "default-src 'self'; connect-src 'self'; img-src 'self' data: https://media.hemu.krd https://spfwebddkaxvqslyxvln.supabase.co; style-src 'self' 'unsafe-inline'; script-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+          }
+        ]
+      },
+      {
         "source": "/listing/**",
         "headers": [
           {
@@ -152,6 +161,10 @@
       {
         "source": "/auth/callback",
         "destination": "/auth/callback/index.html"
+      },
+      {
+        "regex": "^/(?:sitemap[.]xml|catalog-click/(?:listing|intent|store)/(?:ckb|ku|en|ar|tr|fa)/(?:cars(?:/(?:toyota|hyundai|kia))?|houses|apartments-for-rent)|(?:ckb|ku|en|ar|tr|fa)/erbil/(?:cars(?:/(?:toyota|hyundai|kia))?|houses|apartments-for-rent))$",
+        "run": { "serviceId": "sharepreview", "region": "europe-west1" }
       },
       {
         "regex": "^/listing/(?:[A-Za-z0-9_-]{22}|[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12})$",

@@ -760,7 +760,7 @@ async function publicFiles() {
   return files;
 }
 
-test("firebase.json sends only previewable link shapes to the function; site pages stay static", async () => {
+test("firebase.json sends only catalog and preview paths to the function; site pages stay static", async () => {
   const config = JSON.parse(await read("firebase.json"));
   const files = await publicFiles();
   const fn = "run:sharepreview@europe-west1";
@@ -768,6 +768,17 @@ test("firebase.json sends only previewable link shapes to the function; site pag
     [LISTING_PATH]: fn,
     [`/listing/${LISTING_ID}`]: fn,
     [`/u/${compactUuid(SELLER_ID)}`]: fn,
+    "/sitemap.xml": fn,
+    "/catalog-click/intent/en/cars/toyota": fn,
+    "/catalog-click/intent/en/cars/anything": 404,
+    "/robots.txt": "static",
+    "/ckb/erbil/cars": fn,
+    "/en/erbil/cars/toyota": fn,
+    "/ku/erbil/houses": fn,
+    "/ar/erbil/apartments-for-rent": fn,
+    "/en/erbil/cars/other": 404,
+    "/en/duhok/cars": 404,
+    "/fr/erbil/cars": 404,
     "/seller.one": fn,
     "/seller_one": fn,
     "/Botan": fn,
@@ -787,7 +798,7 @@ test("firebase.json sends only previewable link shapes to the function; site pag
   }
   // Every rewrite to the function is a tight regex, and the catch-all stays last.
   const runs = config.hosting.rewrites.filter((rule) => rule.run);
-  assert.equal(runs.length, 3);
+  assert.equal(runs.length, 4);
   for (const rule of runs) assert(rule.regex?.startsWith("^/") && rule.regex.endsWith("$"), rule.regex);
   assert.deepEqual(config.hosting.rewrites.at(-1), { source: "/*", destination: "/index.html" });
   assert.equal(config.functions[0].source, "functions");
@@ -799,7 +810,7 @@ test("every top-level site name that looks like a username is reserved in the fu
   const names = (await readdir(new URL("../public", import.meta.url))).concat(["index.html", "assets", "signup"]);
   for (const name of names) if (shape.test(name)) assert(RESERVED_USERNAMES.has(name.toLowerCase()), name);
   const config = JSON.parse(await read("firebase.json"));
-  assert.equal(config.hosting.rewrites.find((rule) => rule.run && !rule.regex.includes("listing") && !rule.regex.includes("/u/")).regex, shape.source.replace(/^\^/u, "^/"));
+  assert.equal(config.hosting.rewrites.find((rule) => rule.run && new RegExp(rule.regex, "u").test("/seller.one")).regex, shape.source.replace(/^\^/u, "^/"));
 });
 
 test("association files are untouched by the preview routes", async () => {

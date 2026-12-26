@@ -325,6 +325,7 @@ function applyLang() {
     availableNow: t.availableNow,
     downloadHint: t.downloadHint,
     languageLabel: t.languageLabel,
+    browse: t.browse,
     contact: t.contact,
   };
   for (const node of document.querySelectorAll<HTMLElement>('[data-t]')) node.textContent = text[node.dataset.t!];
@@ -336,6 +337,7 @@ function applyLang() {
   $('#alertTitle').textContent = isolate(t.alert.title);
   $('#alertBody').textContent = t.alert.body;
   $('#alertTime').textContent = t.alert.time;
+  $('#browse').setAttribute('href', '/' + lang + '/erbil/cars');
   select.value = lang;
   $('#languageName').textContent = meta.name;
   select.setAttribute('aria-label', t.languageLabel);

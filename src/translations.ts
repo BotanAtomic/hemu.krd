@@ -5,7 +5,7 @@
 // (onboarding.language) and each LANGS name (onboarding.langX in that
 // language's own bundle). The step titles are the store-screenshot headlines and
 // the step bodies and the alert are lines of the store description, word for word.
-// availableNow, downloadHint and contact are site-only.
+// availableNow, downloadHint, browse and contact are site-only.
 // The Sorani strings of the first screen are also written into index.html (the
 // static first paint); tests/landing.test.mjs keeps the two in sync.
 
@@ -34,6 +34,7 @@ export interface Strings {
   availableNow: string;
   downloadHint: string;
   languageLabel: string;
+  browse: string;
   contact: string;
   /** The seven screens after Home, in order: Sell, Filters, Offers, Listing, Alerts, Follow, Cities. */
   steps: { title: string; body: string }[];
@@ -48,6 +49,7 @@ export const T: Record<Lang, Strings> = {
     availableNow: 'Available now',
     downloadHint: 'hemû is available now on iPhone and Android.',
     languageLabel: 'Language',
+    browse: 'Browse listings in Erbil',
     contact: 'Contact',
     steps: [
       { title: 'Sell in a minute from your camera', body: 'Take photos with your camera or choose them from your gallery.' },
@@ -66,6 +68,7 @@ export const T: Record<Lang, Strings> = {
     availableNow: 'ئێستا بەردەستە',
     downloadHint: 'ئەپی hemû ئێستا بۆ iPhone و Android بەردەستە.',
     languageLabel: 'زمان',
+    browse: 'ڕیکلامەکانی هەولێر ببینە',
     contact: 'پەیوەندی',
     steps: [
       { title: 'لە یەک خولەکدا بە کامێراکەت بفرۆشە', body: 'بە کامێراکەت وێنە بگرە یان لە گەلەرییەوە هەڵیانبژێرە.' },
@@ -84,6 +87,7 @@ export const T: Record<Lang, Strings> = {
     availableNow: 'Niha berdest e',
     downloadHint: 'Sepana hemû niha ji bo iPhone û Androidê berdest e.',
     languageLabel: 'Ziman',
+    browse: 'Reklamên Hewlêrê bibîne',
     contact: 'Têkilî',
     steps: [
       { title: 'Bi kameraya xwe di xulekekê de bifiroşe', body: 'Bi kameraya xwe wêneyan bikişîne an ji galeriyê hilbijêre.' },
@@ -102,6 +106,7 @@ export const T: Record<Lang, Strings> = {
     availableNow: 'متوفر الآن',
     downloadHint: 'تطبيق hemû متوفر الآن على iPhone وAndroid.',
     languageLabel: 'اللغة',
+    browse: 'تصفّح إعلانات أربيل',
     contact: 'تواصل معنا',
     steps: [
       { title: 'بِع خلال دقيقة من كاميرتك', body: 'التقط الصور بكاميرتك أو اخترها من المعرض.' },
@@ -120,6 +125,7 @@ export const T: Record<Lang, Strings> = {
     availableNow: 'Şimdi yayında',
     downloadHint: "hemû uygulaması artık iPhone ve Android'de.",
     languageLabel: 'Dil',
+    browse: 'Erbil ilanlarına göz at',
     contact: 'İletişim',
     steps: [
       { title: 'Kameranla bir dakikada sat', body: 'Fotoğrafları kameranla çek ya da galeriden seç.' },
@@ -138,6 +144,7 @@ export const T: Record<Lang, Strings> = {
     availableNow: 'اکنون در دسترس',
     downloadHint: 'اپلیکیشن hemû اکنون برای iPhone و Android در دسترس است.',
     languageLabel: 'زبان',
+    browse: 'آگهی‌های اربیل را ببینید',
     contact: 'تماس',
     steps: [
       { title: 'با دوربینت در یک دقیقه بفروش', body: 'با دوربین عکس بگیر یا از گالری انتخاب کن.' },

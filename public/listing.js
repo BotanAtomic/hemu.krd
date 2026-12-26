@@ -26,3 +26,25 @@
   });
   addEventListener('pagehide', stop);
 })();
+
+// Count catalog clicks and subsequent app/store button taps separately.
+// Never send a listing id, cursor, referrer, cookie or search term. The link
+// itself works even when the request is blocked or the browser leaves early.
+(function () {
+  if (location.hostname !== 'hemu.krd' || typeof fetch !== 'function') return;
+  var detail = location.pathname.startsWith('/listing/');
+  var source = detail ? document.referrer : location.href;
+  if (!source) return;
+  var page = new URL(source);
+  if (page.origin !== location.origin) return;
+  var category = page.pathname.match(/^\/(ckb|ku|en|ar|tr|fa)\/erbil\/(cars(?:\/(?:toyota|hyundai|kia))?|houses|apartments-for-rent)$/);
+  if (!category) return;
+  document.addEventListener('click', function (event) {
+    var link = event.target.closest(detail ? 'footer a' : '.grid a');
+    if (!link || event.defaultPrevented || !event.isTrusted) return;
+    var action = detail ? (link.protocol === 'intent:' ? 'intent' : 'store') : 'listing';
+    fetch('/catalog-click/' + action + '/' + category[1] + '/' + category[2], {
+      method: 'HEAD', credentials: 'omit', cache: 'no-store', referrerPolicy: 'no-referrer', keepalive: true
+    }).catch(function () {});
+  });
+})();
