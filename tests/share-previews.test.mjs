@@ -4,6 +4,7 @@ import test from "node:test";
 import vm from "node:vm";
 import { createHandler } from "../functions/handler.mjs";
 import { LISTING_HEADERS, WORDS } from "../functions/listing-page.mjs";
+import { SELLER_WORDS } from "../functions/seller-page.mjs";
 import {
   BACKENDS,
   CACHE,
@@ -33,12 +34,14 @@ const STORAGE = "https://vtuvotfgjhpkygrzxlom.supabase.co/storage/v1/render/imag
 const CDN = "https://media.hemu.krd";
 const LRI = String.fromCodePoint(0x2066);
 const PDI = String.fromCodePoint(0x2069);
+const escapeText = (value) => value.replaceAll("'", "&#39;");
 const RLO = String.fromCodePoint(0x202e);
 const ltr = (value) => `${LRI}${value}${PDI}`;
 
 const LISTING_ID = "11b9df38-f307-42d7-9000-47b7d6a9ba4f";
 const SELLER_ID = "339eca51-9761-47b7-a790-41dba72b280a";
 const LISTING_PATH = `/listing/${compactUuid(LISTING_ID)}`;
+const SHOP_PATH = `/users/${SELLER_ID}/listings?limit=48&total=false`;
 const PROFILE_PATH = `/u/${compactUuid(SELLER_ID)}`;
 
 const listing = (overrides = {}) => ({
@@ -326,9 +329,10 @@ test("paths that name nothing previewable never reach the backend", async () => 
   assert.equal(tag(res.body, "og:url"), `https://hemu.krd${LISTING_PATH}`);
 });
 
-test("only the preview tags change on a profile link: the rest of index.html is byte-identical", async () => {
+test("a seller whose listings cannot be read gets the site's page with their preview tags: the rest of index.html is byte-identical", async () => {
   const res = await request(fakeFetch({ [`/users/${SELLER_ID}`]: json(200, profile()) }), PROFILE_PATH);
   assert.notEqual(res.body, INDEX);
+  assert.equal(res.headers["cache-control"], CACHE.error, "asked again soon");
   assert.equal(res.body.replace(PREVIEW, ""), INDEX.replace(PREVIEW, ""));
   assert.equal(res.body.slice(res.body.indexOf("</head>")), INDEX.slice(INDEX.indexOf("</head>")));
   // The tags sit where the old ones were, in the same order of kinds.
@@ -361,6 +365,15 @@ test("HEAD answers headers only; other methods are refused; security headers mat
     for (const [key, value] of Object.entries(headers)) assert.equal(res.headers[key.toLowerCase()], value, key);
   }
   assert.equal(profilePage.headers["x-robots-tag"], undefined);
+  const shop = await request(fakeFetch({ [`/users/${SELLER_ID}`]: json(200, profile()), [SHOP_PATH]: json(200, { items: [] }) }), PROFILE_PATH);
+  for (const [key, value] of Object.entries(LISTING_HEADERS)) assert.equal(shop.headers[key.toLowerCase()], value, key);
+  const { "Cache-Control": notCompared, ...sellerRule } = hosted("**", "/u/**");
+  assert.deepEqual({ ...LISTING_HEADERS }, sellerRule);
+  // Site pages such as /privacy have the shape of a username, so that rule may only add the photo hosts, never noindex.
+  const { rewrites } = JSON.parse(await read("firebase.json")).hosting;
+  const usernameRule = rules.find((rule) => rule.regex);
+  assert(rewrites.some((rule) => rule.run && rule.regex === usernameRule.regex));
+  assert.deepEqual(usernameRule.headers, [{ key: "Content-Security-Policy", value: LISTING_HEADERS["Content-Security-Policy"] }]);
   assert.equal(get.headers["content-type"], "text/html; charset=utf-8");
 });
 
@@ -541,6 +554,59 @@ test("the listing's buttons lead to that listing: the app, or a store that hands
   assert.equal(body.split(WORDS.en.installHint).length, 3, "both phones are told to come back to the link");
 });
 
+const shopItem = (id, overrides = {}) => ({
+  id, title: `Item ${id[0]}`, status: "active", price: 65, currency: "USD", sellerId: SELLER_ID,
+  location: listing().location, cover: { cardUrl: `${CDN}/listing-media/${id}/full.jpg?width=600&height=600` }, ...overrides,
+});
+const uuid = (digit) => LISTING_ID.replace(/^./u, digit);
+const shopFor = async (items, overrides = {}) =>
+  (await request(fakeFetch({ [`/users/${SELLER_ID}`]: json(200, profile(overrides)), [SHOP_PATH]: json(200, { items }) }), PROFILE_PATH)).body;
+
+test("a seller link shows the seller and their listings in the visitor's language", async () => {
+  const fetchImpl = fakeFetch({
+    "/users/by-username/rebaz.hewrami": json(200, profile()),
+    [SHOP_PATH]: json(200, { items: [
+      shopItem(uuid("1")),
+      shopItem(uuid("2"), { cover: { cardUrl: "https://evil.example/x.jpg" }, price: undefined, location: null }),
+      shopItem(uuid("3"), { status: "sold" }),
+      shopItem(uuid("4"), { sellerId: LISTING_ID }),
+    ] }),
+  });
+  const { body, headers } = await request(fetchImpl, "/rebaz.hewrami");
+  assert.equal(headers["cache-control"], CACHE.found);
+  assert.equal(title(body), "Rêbaz Hewramî on hemû");
+  assert(body.includes("<h1><bdi>Rêbaz Hewramî</bdi></h1>") && body.includes('<bdi dir="ltr">@rebaz.hewrami</bdi>'));
+  const expected = {
+    ckb: ["ئەندام لە ساڵی ٢٠٢٦ەوە", "١٩ ڕیکلام · ٢ فرۆشراو", "هەولێر"],
+    ku: ["Hewlêr · Ji 2026 ve endam e", "19 reklam · 2 firotî"],
+    en: ["Hewlêr · Member since 2026", "19 listings · 2 sold", "Contact seller"],
+    ar: ["عضو منذ ٢٠٢٦", "١٩ إعلانًا · ٢ مباعة"],
+    tr: ["2026'den beri üye", "19 ilan · 2 satılan"],
+    fa: ["عضو از ۲۰۲۶", "۱۹ آگهی · ۲ فروخته‌شده"],
+  };
+  assert.deepEqual(Object.keys(SELLER_WORDS), Object.keys(WORDS));
+  for (const [language, texts] of Object.entries(expected)) {
+    for (const text of [...texts, SELLER_WORDS[language].hint]) assert(visibleText(body, language).includes(escapeText(text)), `${language}: ${text}`);
+  }
+  assert.deepEqual([...body.matchAll(/<li><a href="([^"]+)"/gu)].map(([, href]) => href), ["1", "2"].map((digit) => `/listing/${compactUuid(uuid(digit))}`));
+  assert(!body.includes("evil.example"));
+  const play = encodeURIComponent(`utm_source=hemu.krd&utm_medium=profile&utm_content=${compactUuid(SELLER_ID)}`);
+  assert(body.includes(`&amp;referrer=${play}">`));
+  assert(body.includes('href="intent://hemu.krd/rebaz.hewrami#Intent;'));
+  assert(body.includes("app-argument=https://hemu.krd/rebaz.hewrami"));
+});
+
+test("a seller with nothing to show leaves the parts out, and their words cannot add markup", async () => {
+  const empty = await shopFor([], { username: null, avatarUrl: undefined, stats: { active: 0, sold: 0 }, location: undefined, joinedAt: undefined });
+  assert(visibleText(empty, "en").includes(SELLER_WORDS.en.empty));
+  assert(empty.includes('<span class="avatar" aria-hidden="true">R</span>'));
+  for (const part of ['class="handle"', 'class="facts"', 'class="counts"', 'class="shop"', "undefined", "null", "NaN"]) {
+    assert(!empty.slice(empty.indexOf("<body>")).includes(part), part);
+  }
+  const hostile = await shopFor([shopItem(uuid("1"), { title: `<img src=x>${RLO}`, priceLabel: "<b>x</b>" })], { name: `<script>alert(1)</script>${RLO}` });
+  assert(!hostile.includes("<script>alert") && !hostile.includes("<img src=x") && !hostile.includes("<b>x") && !hostile.includes(RLO));
+});
+
 test("a sold listing gets the sold page under its sold card, even when the site's page cannot be read", async () => {
   for (const answer of [json(404, { code: "LISTING_SOLD" }), json(200, listing({ status: "sold" }))]) {
     const { body } = await request(fakeFetch({ [`/listings/${LISTING_ID}`]: answer }), LISTING_PATH);
@@ -612,12 +678,12 @@ test("sold in production is final: sold card, long cache, staging not called", a
 test("profiles and usernames: production first, the same username in both gives production", async () => {
   const both = fakeFetch(
     { "/users/by-username/rebaz.hewrami": json(200, profile({ name: "Staging Rebaz" })) },
-    { "/users/by-username/rebaz.hewrami": json(200, profile({ name: "Production Rebaz" })) },
+    { "/users/by-username/rebaz.hewrami": json(200, profile({ name: "Production Rebaz" })), [SHOP_PATH]: json(200, { items: [] }) },
   );
   const res = await request(both, "/rebaz.hewrami", { backends: BOTH });
   assert.equal(title(res.body), "Production Rebaz on hemû");
   assert.equal(stagingCalls(both).length, 0);
-  const onlyStaging = await request(fakeFetch({ "/users/by-username/rebaz.hewrami": json(200, profile()) }), "/rebaz.hewrami", { backends: BOTH });
+  const onlyStaging = await request(fakeFetch({ "/users/by-username/rebaz.hewrami": json(200, profile()), [SHOP_PATH]: json(200, { items: [] }) }), "/rebaz.hewrami", { backends: BOTH });
   assert.equal(title(onlyStaging.body), "Rêbaz Hewramî on hemû");
   assert.equal(onlyStaging.headers["cache-control"], CACHE.found);
   const byId = await request(fakeFetch({ [`/users/${SELLER_ID}`]: json(200, profile()) }), `/u/${compactUuid(SELLER_ID)}`, { backends: BOTH });
@@ -657,6 +723,12 @@ test("two timing-out backends stay inside the time budget", async () => {
   assert.equal(res.body, INDEX);
   assert.equal(res.headers["cache-control"], CACHE.error);
   assert(elapsed >= API_TIMEOUT_MS * 2 - 100 && elapsed < 5500, `${elapsed} ms`);
+  // A seller costs one more call, to the backend that knows them: still under the function's 10 s.
+  const sellerStarted = Date.now();
+  const path = `/users/${SELLER_ID}`;
+  const seller = await request(fakeFetch({ [path]: json(200, profile()), [SHOP_PATH]: never }, { [path]: never }), PROFILE_PATH, { backends: BOTH });
+  assert.equal(title(seller.body), "Rêbaz Hewramî on hemû");
+  assert(Date.now() - sellerStarted < 5500);
 });
 
 // --- Hosting routing -------------------------------------------------------

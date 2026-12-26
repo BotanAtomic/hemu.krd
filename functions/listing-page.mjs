@@ -211,14 +211,14 @@ export const WORDS = Object.freeze({
 const LANGUAGES = Object.keys(WORDS);
 
 /** One text per language, of which the stylesheet shows one; a text that is the same in all of them is written once. */
-function localized(textFor) {
-  const texts = LANGUAGES.map((language) => [language, textFor(WORDS[language])]);
+export function localized(textFor) {
+  const texts = LANGUAGES.map((language) => [language, textFor(WORDS[language], language)]);
   if (texts.every(([, text]) => text === texts[0][1])) return escapeHtml(texts[0][1]);
   return texts.map(([language, text]) => `<span data-l="${language}" lang="${language}">${escapeHtml(text)}</span>`).join("");
 }
 
 /** The app's placeDisplayName: the Kurdish name in the reader's script; for a neighbourhood, its city. */
-function placeName(location, words) {
+export function placeName(location, words) {
   if (!location || typeof location !== "object") return "";
   const place = location.kind !== "city" && location.parentCity && typeof location.parentCity === "object"
     ? location.parentCity
@@ -237,17 +237,18 @@ const ANDROID_PACKAGE = "krd.hemu.app";
 
 /**
  * Google Play hands `referrer` to the app on its first launch, which then opens
- * this listing (mobile src/lib/installReferrer.ts reads exactly these keys).
+ * this listing (mobile src/lib/installReferrer.ts reads exactly these keys, and
+ * only the medium "listing").
  */
-const googlePlay = (publicId) =>
+const googlePlay = (publicId, medium) =>
   `https://play.google.com/store/apps/details?id=${ANDROID_PACKAGE}&referrer=${
-    encodeURIComponent(`utm_source=hemu.krd&utm_medium=listing&utm_content=${publicId}`)
+    encodeURIComponent(`utm_source=hemu.krd&utm_medium=${medium}&utm_content=${publicId}`)
   }`;
 
-/** Chrome opens the listing in the app, or goes to Google Play when the app is missing. */
-const androidIntent = (publicId) =>
-  `intent://hemu.krd/listing/${publicId}#Intent;scheme=https;package=${ANDROID_PACKAGE};S.browser_fallback_url=${
-    encodeURIComponent(googlePlay(publicId))
+/** Chrome opens the link in the app, or goes to Google Play when the app is missing. */
+const androidIntent = (url, play) =>
+  `intent://${url.slice("https://".length)}#Intent;scheme=https;package=${ANDROID_PACKAGE};S.browser_fallback_url=${
+    encodeURIComponent(play)
   };end`;
 
 const STORE_ICONS = {
@@ -308,7 +309,7 @@ html[data-os="ios"] [data-for="ios"],html[data-os="android"] [data-for="android"
 @media (min-width:600px){.price{font-size:42px}.photos{margin-inline:0;padding-inline:0}}
 `;
 
-const page = ({ head, main, footer = "" }) => `<!doctype html>
+export const page = ({ head, main, footer = "", style = "" }) => `<!doctype html>
 <html lang="ckb" dir="rtl" data-lang="ckb">
   <head>
     <meta charset="UTF-8" />
@@ -317,7 +318,7 @@ const page = ({ head, main, footer = "" }) => `<!doctype html>
     <meta name="robots" content="noindex" />
     <link rel="icon" type="image/png" sizes="48x48" href="/favicon.png" />
 ${head}    <script src="/lang.js"></script>
-    <style>${STYLE}</style>
+    <style>${STYLE}${style}</style>
   </head>
   <body>
     <header><a href="/">${WORDMARK}</a></header>
@@ -332,6 +333,28 @@ const contactButton = (href, hint) =>
   `<a class="cta" href="${escapeHtml(href)}">${CHAT_ICON}<span>${localized((words) => words.contactSeller)}</span></a>
         <p class="hint">${localized(hint)}</p>`;
 
+/** Safari draws this banner itself: it opens the link when hemû is installed and the App Store when it is not. */
+export const appBanner = (url) =>
+  `    <meta name="apple-itunes-app" content="app-id=${APP_STORE_ID}, app-argument=${escapeHtml(url)}" />\n`;
+
+/** The button that leads to `url` in the app, for each kind of device. `medium` and `publicId` name the item to Google Play. */
+export function appFooter({ url, medium, publicId, hint }) {
+  const play = googlePlay(publicId, medium);
+  return `    <footer>
+      <div data-for="ios">
+        ${contactButton(APP_STORE, hint)}
+      </div>
+      <div data-for="android" data-play="${escapeHtml(play)}">
+        ${contactButton(androidIntent(url, play), hint)}
+      </div>
+      <div data-for="any">
+        <div class="stores">${storeButton(APP_STORE, "apple", "App Store")}${storeButton(play, "play", "Google Play")}</div>
+      </div>
+    </footer>
+    <script src="/listing.js"></script>
+`;
+}
+
 /** The page of an active listing. `card` holds its preview tags and its address, `photos` its public photos. */
 export function listingPage({ listing, photos, card }) {
   const publicId = card.url.slice(card.url.lastIndexOf("/") + 1);
@@ -342,8 +365,7 @@ export function listingPage({ listing, photos, card }) {
     `<li><img src="${escapeHtml(url)}" alt="${index ? "" : escapeHtml(cleanText(listing.title))}"${index ? ' loading="lazy"' : ""} /></li>`);
   const about = paragraphs(listing.description);
   return page({
-    // Safari draws this banner itself: it opens the listing when hemû is installed and the App Store when it is not.
-    head: `${renderTags(card)}    <meta name="apple-itunes-app" content="app-id=${APP_STORE_ID}, app-argument=${escapeHtml(card.url)}" />\n`,
+    head: `${renderTags(card)}${appBanner(card.url)}`,
     main: `    <main>
       ${price ? `<p class="price">${price}</p>` : ""}
       <h1><bdi>${escapeHtml(cleanText(listing.title))}</bdi></h1>
@@ -351,19 +373,7 @@ export function listingPage({ listing, photos, card }) {
       ${slides.length ? `<ul class="photos">${slides.join("")}</ul>` : ""}
       ${about ? `<p class="about" dir="auto">${escapeHtml(about)}</p>` : ""}
     </main>`,
-    footer: `    <footer>
-      <div data-for="ios">
-        ${contactButton(APP_STORE, (words) => words.installHint)}
-      </div>
-      <div data-for="android" data-play="${escapeHtml(googlePlay(publicId))}">
-        ${contactButton(androidIntent(publicId), (words) => words.installHint)}
-      </div>
-      <div data-for="any">
-        <div class="stores">${storeButton(APP_STORE, "apple", "App Store")}${storeButton(googlePlay(publicId), "play", "Google Play")}</div>
-      </div>
-    </footer>
-    <script src="/listing.js"></script>
-`,
+    footer: appFooter({ url: card.url, medium: "listing", publicId, hint: (words) => words.installHint }),
   });
 }
 

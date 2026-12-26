@@ -1,6 +1,5 @@
 // Answers the shared links firebase.json routes to the function: a listing link
-// with the listing's own page, a profile link with the site's page and the
-// profile's preview tags. See docs/share-previews.md.
+// with the listing's own page, a profile link with the seller's. See docs/share-previews.md.
 import { goneListingPage, LISTING_HEADERS, listingPage } from "./listing-page.mjs";
 import {
   applyCard,
@@ -14,6 +13,7 @@ import {
   siteTags,
   UNAVAILABLE_PAGE,
 } from "./preview.mjs";
+import { sellerPage } from "./seller-page.mjs";
 
 /**
  * The request handler (Node http / Express-compatible). Only GET and HEAD;
@@ -53,6 +53,10 @@ export function createHandler({ backends, fetchImpl = fetch, indexSource = creat
       log(JSON.stringify({ preview: route?.kind ?? "none", outcome: resolved.outcome, id: resolved.id ?? null, backend: resolved.backend }));
       if (resolved.listing) {
         send(200, resolved.cache, listingPage(resolved), LISTING_HEADERS);
+        return;
+      }
+      if (resolved.listings) {
+        send(200, resolved.cache, sellerPage(resolved), LISTING_HEADERS);
         return;
       }
       if (route?.kind === "listing" && resolved.outcome !== "error") {

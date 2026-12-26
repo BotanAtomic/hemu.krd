@@ -3,9 +3,8 @@
 Chat apps build a link card from a page's `<title>`, description, Open Graph
 and Twitter tags, without running its JavaScript. The function `sharepreview`
 (`functions/`) gives shared listing and profile links their own card. A person
-without the app who opens a listing link gets [the listing's page](#listing-page).
-A profile link still serves the site's `index.html` with only the card's tags
-replaced. App links behave as before; the association files are unchanged.
+without the app who opens a listing link gets [the listing's page](#listing-page),
+and one who opens a profile link gets [the seller's](#seller-page). App links behave as before; the association files are unchanged.
 
 ## Routes
 
@@ -81,6 +80,24 @@ callers that announce app 1.0.28 or later, so the function sends that version.
 `firebase.json` allows their hosts in the page's content security policy: Hosting
 applies its own headers over the function's.
 
+## Seller page
+
+`functions/seller-page.mjs` renders the seller behind `/<username>` or `/u/<id>`
+in the same way: photo, name, username, city, year they joined, number of active
+and sold listings (a zero is left out), then their 48 newest active listings,
+each leading to its listing page. It is `noindex` and never says whether they
+gave a phone number. The main button leads to the same profile in the app; the
+Google Play referrer says `utm_medium=profile`, which the app does not read yet,
+so a new install opens on the home screen.
+
+It takes a second API call, `GET /users/{id}/listings`, to the backend that
+knows the seller. When that call fails, the link serves `index.html` with the
+seller's card, cached for seconds, rather than a shop that looks empty.
+
+In `firebase.json`, the header rule for usernames only adds the photo hosts:
+`/privacy` and other site pages have the same shape, so a `noindex` there would
+remove them from search engines. The function sends that header itself.
+
 ## Behaviour and safety
 
 - Reads only the path, the method and `X-Forwarded-Host`. It never reflects
@@ -88,10 +105,11 @@ applies its own headers over the function's.
   segments are encoded.
 - Calls only the public APIs listed in `functions/.env`, in that order and one
   at a time (production first, so a production item costs one call). It sends
-  no key or token, uses one GET per backend with a 2.5 s timeout, no retries
+  no key or token, uses one GET per backend (and one more for a seller's
+  listings) with a 2.5 s timeout, no retries
   and no redirects, and reads at most 256 KB. It pins `x-region` to each
-  database region. Worst case is two timeouts, 5 s, plus the `index.html` read
-  running alongside, well inside the function's 10 s limit.
+  database region. Worst case is three timeouts, 7.5 s, plus the `index.html` read
+  running alongside, inside the function's 10 s limit.
 - Uses an image only when it comes from the public storage path of the backend
   that answered, or from the image CDN in front of it. Signed URLs, other hosts
   and the other backend's host are refused.
@@ -108,7 +126,7 @@ applies its own headers over the function's.
   anything else uses `hemu.krd`. Each instance keeps a copy for 5 minutes,
   and a stale copy when Hosting cannot be read. A cold instance that cannot
   read the page serves a minimal generic page, uncached. A listing's own page,
-  sold and gone included, does not need it.
+  sold and gone included, and a seller's do not need it.
 - CDN caching, by outcome. "Error" means a 5xx, 401, 403, 408, 429,
   network failure, timeout, malformed JSON or oversized reply from a backend.
 

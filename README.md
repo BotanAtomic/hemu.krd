@@ -27,8 +27,8 @@ The pre-PR gate is `npm test && npm run build`, also run by CI's `build` job.
 `firebase.json` owns Hosting routes and response headers. `/u/<id>`,
 `/signup` and root usernames such as `/seller.one` serve the landing page (`index.html`).
 For well-formed profile ids and usernames, the Firebase function `sharepreview`
-serves that page with the item's own link-preview tags; for `/listing/<id>` it
-serves the listing itself, with the button that leads to it in the app. It asks
+serves the seller and their listings; for `/listing/<id>` it serves the listing
+itself. Both carry the button that leads to the same place in the app. It asks
 the production API first and falls back to staging (`HEMU_BACKENDS` in
 `functions/.env`), so nothing changes at public launch. See
 [Shared links](docs/share-previews.md) for its configuration, local testing,
