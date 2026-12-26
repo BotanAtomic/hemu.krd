@@ -115,6 +115,16 @@ test("the page paints without a framework: language script first, headline and H
   assert(!pkg.dependencies, "no runtime dependencies");
 });
 
+test("the English browser title and both link previews describe the marketplace", async () => {
+  const expected = "hemû – Buy & Sell in Kurdistan | Kurdish Marketplace";
+  assert.equal(T.en.pageTitle, expected);
+  for (const path of ["index.html", "app/index.html"]) {
+    const html = await read(path);
+    const titles = [...html.matchAll(/<meta property="og:title" content="([^"]+)"/gu)];
+    assert.deepEqual(titles.map((match) => decode(match[1])), [expected], path);
+  }
+});
+
 test("the link preview image is a small 1200×630 JPEG (messengers skip large og:image files)", async () => {
   const html = await read("index.html");
   assert(html.includes('<meta property="og:image" content="https://hemu.krd/og.jpg" />'));

@@ -5,7 +5,7 @@
 // (onboarding.language) and each LANGS name (onboarding.langX in that
 // language's own bundle). The step titles are the store-screenshot headlines and
 // the step bodies and the alert are lines of the store description, word for word.
-// availableNow, downloadHint, browse and contact are site-only.
+// pageTitle, availableNow, downloadHint, browse and contact are site-only.
 // The Sorani strings of the first screen are also written into index.html (the
 // static first paint); tests/landing.test.mjs keeps the two in sync.
 
@@ -29,6 +29,7 @@ export const LANGS: Record<Lang, LangMeta> = {
 };
 
 export interface Strings {
+  pageTitle?: string;
   headline: string;
   subheadline: string;
   availableNow: string;
@@ -44,6 +45,7 @@ export interface Strings {
 
 export const T: Record<Lang, Strings> = {
   en: {
+    pageTitle: 'hemû – Buy & Sell in Kurdistan | Kurdish Marketplace',
     headline: 'Everything, near you',
     subheadline: 'Buy and sell across Kurdistan — from Hewlêr to Amed.',
     availableNow: 'Available now',
