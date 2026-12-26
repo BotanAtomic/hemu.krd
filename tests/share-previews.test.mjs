@@ -31,6 +31,8 @@ const API = backend.apiUrl;
 const PROD_API = BACKENDS.production.apiUrl;
 const PROD_STORAGE = "https://spfwebddkaxvqslyxvln.supabase.co/storage/v1/render/image/public";
 const STORAGE = "https://vtuvotfgjhpkygrzxlom.supabase.co/storage/v1/render/image/public";
+const PROD_FILES = "https://spfwebddkaxvqslyxvln.supabase.co/storage/v1/object/public";
+const FILES = "https://vtuvotfgjhpkygrzxlom.supabase.co/storage/v1/object/public";
 const CDN = "https://media.hemu.krd";
 const LRI = String.fromCodePoint(0x2066);
 const PDI = String.fromCodePoint(0x2069);
@@ -180,9 +182,10 @@ test("listing card: first photo, title with price, city · condition · descript
   const description = "Hewlêr · Good · 45,000 km. One owner, full service history, no accidents. Call or message for details.";
   assert.equal(tag(res.body, "og:description"), description);
   assert.equal(tag(res.body, "description"), description);
-  assert.equal(tag(res.body, "og:image"), `${STORAGE}/listing-media/a/full.jpg?width=720&amp;height=720&amp;quality=82&amp;resize=contain`);
-  assert.equal(tag(res.body, "og:image:width"), "540");
-  assert.equal(tag(res.body, "og:image:height"), "720");
+  // The stored file, at its own size: Supabase must never resize a photo.
+  assert.equal(tag(res.body, "og:image"), `${FILES}/listing-media/a/full.jpg`);
+  assert.equal(tag(res.body, "og:image:width"), "1080");
+  assert.equal(tag(res.body, "og:image:height"), "1440");
   assert.equal(tag(res.body, "og:image:type"), null);
   assert.equal(tag(res.body, "og:image:alt"), "Toyota Corolla 2022, one owner");
   assert.equal(tag(res.body, "twitter:card"), "summary_large_image");
@@ -197,7 +200,7 @@ test("listing card: first photo, title with price, city · condition · descript
 });
 
 test("listing parts that are missing are left out, and an unknown photo size gives no dimensions", async () => {
-  const body = listing({ price: null, condition: "mystery", description: "", location: null, images: [{ ...listing().images[0], width: 200, height: 100 }] });
+  const body = listing({ price: null, condition: "mystery", description: "", location: null, images: [{ ...listing().images[0], fullUrl: `${CDN}/listing-media/b/full.jpg?width=720&height=720&quality=82`, width: 200, height: 100 }] });
   const res = await request(fakeFetch({ [`/listings/${LISTING_ID}`]: json(200, body) }), LISTING_PATH);
   assert.equal(title(res.body), "Toyota Corolla 2022, one owner");
   assert.equal(tag(res.body, "og:description"), null);
@@ -235,7 +238,8 @@ test("a listing image that is not the backend's own public storage is never used
     "",
     null,
   ]) assert.equal(publicImageUrl(bad, API), null, String(bad));
-  assert.equal(publicImageUrl(`${STORAGE}/a.jpg?width=720`, API), `${STORAGE}/a.jpg?width=720`);
+  assert.equal(publicImageUrl(`${STORAGE}/a.jpg?width=720`, API), `${FILES}/a.jpg`);
+  assert.equal(publicImageUrl(`${FILES}/a.jpg`, API), `${FILES}/a.jpg`);
   assert.equal(publicImageUrl(`${CDN}/listing-media/a/full.jpg?width=720`, API), `${CDN}/listing-media/a/full.jpg?width=720`);
   for (const bad of [`${CDN}/other/a.jpg`, `${CDN}/listing-media/a.jpg?token=x`, "http://media.hemu.krd/listing-media/a.jpg"]) {
     assert.equal(publicImageUrl(bad, API), null, bad);
@@ -259,7 +263,7 @@ test("profile card by username and by id, with and without a username, avatar or
   assert.equal(tag(byName.body, "og:description"), "@rebaz.hewrami · 19 listings · Hewlêr");
   assert.equal(tag(byName.body, "og:type"), "profile");
   assert.equal(tag(byName.body, "og:url"), "https://hemu.krd/rebaz.hewrami");
-  assert.equal(tag(byName.body, "og:image"), profile().avatarUrl.replace(/&/gu, "&amp;"));
+  assert.equal(tag(byName.body, "og:image"), `${FILES}/avatars/${SELLER_ID}/x/full.jpg`);
   assert.equal(tag(byName.body, "og:image:alt"), "Rêbaz Hewramî");
   assert.equal(tag(byName.body, "twitter:card"), "summary");
 
@@ -439,7 +443,7 @@ test("found in production: staging is never called, long cache, backend logged",
   assert.equal(stagingCalls(fetchImpl).length, 0);
   assert.deepEqual(JSON.parse(lines[0]), { preview: "listing", outcome: "found", id: LISTING_ID, backend: "production" });
   // The image comes from production's own storage.
-  assert(tag(res.body, "og:image").startsWith(PROD_STORAGE));
+  assert(tag(res.body, "og:image").startsWith(PROD_FILES));
 });
 
 test("clean not-found in production falls back to staging with the long cache", async () => {
@@ -452,7 +456,7 @@ test("clean not-found in production falls back to staging with the long cache", 
     assert.equal(prodCalls(fetchImpl).length, 1);
     assert.equal(stagingCalls(fetchImpl).length, 1);
     assert.equal(JSON.parse(lines[0]).backend, "staging");
-    assert(tag(res.body, "og:image").startsWith(STORAGE));
+    assert(tag(res.body, "og:image").startsWith(FILES));
   }
 });
 
@@ -689,8 +693,8 @@ test("profiles and usernames: production first, the same username in both gives 
 });
 
 test("each backend only accepts images from its own public storage", () => {
-  const stagingImage = `${STORAGE}/a.jpg?width=720`;
-  const prodImage = `${PROD_STORAGE}/a.jpg?width=720`;
+  const stagingImage = `${FILES}/a.jpg`;
+  const prodImage = `${PROD_FILES}/a.jpg`;
   assert.equal(publicImageUrl(prodImage, PROD_API), prodImage);
   assert.equal(publicImageUrl(stagingImage, API), stagingImage);
   assert.equal(publicImageUrl(stagingImage, PROD_API), null);

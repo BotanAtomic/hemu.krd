@@ -31,7 +31,7 @@ never cause a backend call.
 
 | Link | Title | Description | Image |
 | --- | --- | --- | --- |
-| Active listing | `<title> · <price>` | `<city> · <condition> · <start of description>` | Cover photo, `fullUrl` (720 px box), with size when known |
+| Active listing | `<title> · <price>` | `<city> · <condition> · <start of description>` | Cover photo, `fullUrl` (at most 720 px), with size when known |
 | Sold listing | `Sold · <title>`, or `Sold on hemû` when the API gives no title | `This listing is no longer available. See more on hemû.` | `og.jpg` |
 | Profile | `<name> on hemû` | `@<username> · <N> listings · <city>` | Avatar, else `og.jpg` |
 
@@ -76,6 +76,9 @@ The main button leads to the same listing in the app:
 A sold, deleted or hidden listing gets a short page saying so, with a button to
 `/app`. Photos come from the image CDN `media.hemu.krd`, which the API uses for
 callers that announce app 1.0.28 or later, so the function sends that version.
+Staging has no image CDN: its photos, like any the API names on Supabase, are
+shown as the stored files, never resized, because Supabase bills every resized
+photo.
 `firebase.json` allows their hosts in the page's content security policy: Hosting
 applies its own headers over the function's.
 
@@ -110,8 +113,9 @@ remove them from search engines. The function sends that header itself.
   database region. Worst case is three timeouts, 7.5 s, plus the `index.html` read
   running alongside, inside the function's 10 s limit.
 - Uses an image only when it comes from the public storage path of the backend
-  that answered, or from the image CDN in front of it. Signed URLs, other hosts
-  and the other backend's host are refused.
+  that answered, or from the image CDN in front of it. A resizing address on
+  Supabase becomes the stored file's. Signed URLs, other hosts and the other
+  backend's host are refused.
 - Every value is HTML-escaped (`& < > " '`) after control characters and bidi
   overrides are removed and whitespace is collapsed. Lengths are capped.
 - Answers only GET and HEAD (405 otherwise) and sets no cookies. It sets the

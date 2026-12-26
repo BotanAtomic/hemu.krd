@@ -304,7 +304,8 @@ function cityName(location) {
 
 /**
  * Only images the backend serves publicly from its own storage, directly or
- * through its CDN, never another host and never a signed URL.
+ * through its CDN, never another host and never a signed URL. Without the CDN
+ * it is the stored file: Supabase bills every photo it resizes.
  */
 export function publicImageUrl(value, apiUrl) {
   if (typeof value !== "string" || value.length > 2048) return null;
@@ -322,16 +323,18 @@ export function publicImageUrl(value, apiUrl) {
       : null;
   if (!publicPath?.test(url.pathname)) return null;
   if (url.searchParams.has("token")) return null;
-  return url.href;
+  if (url.host === MEDIA_CDN_HOST) return url.href;
+  return `${url.origin}${url.pathname.replace("/render/image/", "/object/")}`;
 }
 
-/** Pixel size of a transform that keeps the whole frame when it only shrinks, else null. The CDN always keeps it. */
+/** Pixel size of a photo as served: the stored file's own, or that of a CDN photo that only shrinks, else null. */
 function containedSize(url, width, height) {
   const { host, searchParams: params } = new URL(url);
   const boxW = Number(params.get("width"));
   const boxH = Number(params.get("height"));
   if (!Number.isInteger(width) || !Number.isInteger(height) || width <= 0 || height <= 0) return null;
-  if ((host !== MEDIA_CDN_HOST && params.get("resize") !== "contain") || !(boxW > 0) || !(boxH > 0)) return null;
+  if (host !== MEDIA_CDN_HOST) return { width, height };
+  if (!(boxW > 0) || !(boxH > 0)) return null;
   const scale = Math.min(boxW / width, boxH / height);
   if (scale > 1) return null;
   return { width: Math.round(width * scale), height: Math.round(height * scale) };
