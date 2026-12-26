@@ -1,3 +1,4 @@
+import './rum';
 import './styles.css';
 import { PIECES } from './pieces';
 import { STEPS, type Step, type Tone } from './tour';
