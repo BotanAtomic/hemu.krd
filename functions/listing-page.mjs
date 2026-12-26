@@ -46,8 +46,8 @@ export const WORDS = Object.freeze({
       good: "باش",
       fair: "مامناوەند",
       for_parts: "بۆ پارچە / کار ناکات",
-      new_with_tags: "نوێ بە تاگەوە",
-      new_without_tags: "نوێ بێ تاگ",
+      new_with_tags: "نوێ بە لێبڵەوە",
+      new_without_tags: "نوێ بێ لێبڵ",
     },
   },
   ku: {

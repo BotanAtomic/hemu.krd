@@ -6,8 +6,7 @@
 import { appBanner, appFooter, localized, page, placeName } from "./listing-page.mjs";
 import { compactUuid, escapeHtml, formatPrice, renderTags, shareableUsername, truncate } from "./preview.mjs";
 
-/** The app's own wording (mobile locales/<language>/common.json),
- * but for two corrections: a Turkish suffix that fits every year, and "reklam" in the empty Kurmancî page. */
+/** The app's own wording (mobile locales/<language>/common.json); `sold` follows a number, so it starts in lower case. */
 export const SELLER_WORDS = Object.freeze({
   ckb: {
     memberSince: (year) => `ئەندام لە ساڵی ${year}ەوە`,
@@ -19,7 +18,7 @@ export const SELLER_WORDS = Object.freeze({
     memberSince: (year) => `Ji ${year} ve endam e`,
     listings: { other: (n) => `${n} reklam` },
     sold: "firotî",
-    empty: "Niha reklam tune ne",
+    empty: "Niha tiştek nehatiye lîstekirin",
   },
   en: {
     memberSince: (year) => `Member since ${year}`,
@@ -41,9 +40,9 @@ export const SELLER_WORDS = Object.freeze({
     empty: "لا توجد إعلانات الآن",
   },
   tr: {
-    memberSince: (year) => `${year} yılından beri üye`,
+    memberSince: (year) => `${year}'den beri üye`,
     listings: { other: (n) => `${n} ilan` },
-    sold: "satıldı",
+    sold: "satılan",
     empty: "Şu anda ilan yok",
   },
   fa: {
