@@ -25,6 +25,11 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
+        # Both are public browser identifiers. Without them the build leaves out Datadog RUM.
+        env:
+          VITE_DD_APPLICATION_ID: ${{ vars.VITE_DD_APPLICATION_ID }}
+          VITE_DD_CLIENT_TOKEN: ${{ vars.VITE_DD_CLIENT_TOKEN }}
+          VITE_DD_VERSION: ${{ github.sha }}
       # Preview and live deploys ship exactly this build; .well-known must be kept.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
