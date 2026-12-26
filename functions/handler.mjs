@@ -1,5 +1,5 @@
-// Answers the shared links firebase.json routes to the function: a listing link
-// with the listing's own page, a profile link with the seller's. See docs/share-previews.md.
+// Shared links, the public catalog and its sitemap. See docs/share-previews.md.
+import { createCatalog } from "./catalog.mjs";
 import { goneListingPage, LISTING_HEADERS, listingPage } from "./listing-page.mjs";
 import {
   applyCard,
@@ -17,21 +17,21 @@ import { sellerPage } from "./seller-page.mjs";
 
 /**
  * The request handler (Node http / Express-compatible). Only GET and HEAD;
- * reads nothing from the request but the method, the path and the forwarded
- * host (matched against this site's own hosts), sets no cookies, and never
- * answers 5xx.
+ * catalog requests also accept an opaque cursor and can return a retryable
+ * error. Shared links keep their original fallback. No cookies.
  */
 export function createHandler({ backends, fetchImpl = fetch, indexSource = createIndexSource(fetchImpl), log = console.log } = {}) {
   const known = Object.values(BACKENDS);
   if (!Array.isArray(backends) || backends.length === 0 || !backends.every((backend) => known.includes(backend))) {
     throw new Error("unknown backend");
   }
+  const catalog = createCatalog(fetchImpl, backends, log);
   return async function handle(req, res) {
     const send = (status, cacheControl, body, extra = {}) => {
       res.statusCode = status;
-      for (const [key, value] of Object.entries({ ...SECURITY_HEADERS, ...extra })) res.setHeader(key, value);
+      const headers = { ...SECURITY_HEADERS, "Content-Type": "text/html; charset=utf-8", ...extra };
+      for (const [key, value] of Object.entries(headers)) res.setHeader(key, value);
       res.setHeader("Cache-Control", cacheControl);
-      res.setHeader("Content-Type", "text/html; charset=utf-8");
       const bytes = Buffer.from(body, "utf8");
       res.setHeader("Content-Length", String(bytes.byteLength));
       res.end(req.method === "HEAD" ? undefined : bytes);
@@ -41,11 +41,20 @@ export function createHandler({ backends, fetchImpl = fetch, indexSource = creat
         send(405, "no-store", "", { Allow: "GET, HEAD" });
         return;
       }
-      let path = "/";
+      let url;
       try {
-        path = new URL(req.originalUrl ?? req.url ?? "/", "https://hemu.krd").pathname;
+        url = new URL(req.originalUrl ?? req.url ?? "/", "https://hemu.krd");
       } catch {
         // Unparseable: no route.
+      }
+      const path = url?.pathname ?? "/";
+      if (path === "/sitemap.xml" || path.startsWith("/catalog-click/") || /^\/[^/]+\/erbil\//u.test(path)) {
+        try {
+          await catalog(url, send, req.method);
+        } catch {
+          send(503, "no-store", "", { "Retry-After": "60", "X-Robots-Tag": "noindex" });
+        }
+        return;
       }
       const forwarded = String(req.headers?.["x-forwarded-host"] ?? "").split(",")[0].trim().toLowerCase();
       const route = routeFor(path);

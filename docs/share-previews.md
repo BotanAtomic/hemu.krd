@@ -4,11 +4,11 @@ Chat apps build a link card from a page's `<title>`, description, Open Graph
 and Twitter tags, without running its JavaScript. The function `sharepreview`
 (`functions/`) gives shared listing and profile links their own card. A person
 without the app who opens a listing link gets [the listing's page](#listing-page),
-and one who opens a profile link gets [the seller's](#seller-page). App links behave as before; the association files are unchanged.
+and one who opens a profile link gets [the seller's](#seller-page). Shared app links behave as before. The Apple association excludes the web catalog.
 
 ## Routes
 
-`firebase.json` sends exactly three shapes to Cloud Run service `sharepreview`
+`firebase.json` sends the following routes to Cloud Run service `sharepreview`
 in `europe-west1`:
 
 | Path | Shape |
@@ -16,6 +16,8 @@ in `europe-west1`:
 | `/listing/<id>` | 22-character compact id (mobile `src/lib/compactUuid.ts`) or canonical UUID |
 | `/u/<id>` | same |
 | `/<username>` | `^/[A-Za-z0-9][A-Za-z0-9._]{1,18}[A-Za-z0-9]$` |
+
+The function also serves the [Erbil catalog](#public-catalog), sitemap and catalog clicks.
 
 Hosting serves exact static files before rewrites, so `/privacy`, `/terms`,
 `/data-deletion`, `/support`, `/auth/*`, `/.well-known/*`, `/og.jpg`,
@@ -100,7 +102,37 @@ In `firebase.json`, the header rule for usernames only adds the photo hosts:
 `/privacy` and other site pages have the same shape, so a `noindex` there would
 remove them from search engines. The function sends that header itself.
 
-## Behaviour and safety
+## Public catalog
+
+The six site languages each have an Erbil collection for cars, houses for sale
+and apartments for rent. Cars also have Toyota, Hyundai and Kia pages. The
+links work without JavaScript. Only the allowlist in functions/catalog.mjs
+can select filters. Production must be enabled. There is no staging fallback.
+The car subtype has no separate deal field. Rent has no inferred billing period.
+
+The first page uses the public one-item count probe, then its opaque cursor
+for up to 47 more items. These requests stay out of the API's search log.
+They share a 30-second per-collection cache across languages. Only active,
+unexpired public cards in Erbil or its neighborhoods qualify. Cards without a
+usable photo or safe title are omitted. Positive car prices outside USD 100 to
+1,000,000 are omitted from this web selection to limit accessories and
+currency mistakes. A genuine listing can be excluded by that heuristic.
+
+A first page can be indexed with at least 10 eligible listings, 3 sellers and
+2 local publication days in the sample. This last test approximates supply
+regularity. It cannot establish continuous availability. The sitemap advertised
+in robots.txt uses the same decision. Sparse and later pages carry noindex.
+Cards are excluded from snippets and their photos from image indexing on
+these pages. A failed read returns 503, including for an incomplete sitemap.
+
+On hemu.krd, listing.js makes a same-origin HEAD request for a catalog click
+and for a subsequent tap on the listing's app or store button when the referrer
+is a catalog page. The function logs only catalogClick (listing, intent or
+store), lang and slug for these requests. The counter omits credentials, referrers,
+listing ids and visitor ids. These are best-effort counts. A tap does not
+confirm an app open, a Google referral or a seller contact.
+
+## Shared link behaviour and safety
 
 - Reads only the path, the method and `X-Forwarded-Host`. It never reflects
   the query string. Ids and usernames are validated before any call, and path
@@ -213,7 +245,7 @@ owner must do the following, in this order:
    which also refreshes its cached card.
 
 Redeploy the function only when `functions/` changes, after the Hosting release
-that carries its scripts and headers. Hosting releases do not need it. To roll back, remove the three `run` rewrites and deploy Hosting. The
+that carries its scripts and headers. Hosting releases do not need it. To roll back, remove the `run` rewrites and deploy Hosting. The
 function can stay deployed or be deleted with `firebase functions:delete
 sharepreview --region europe-west1`.
 
@@ -228,7 +260,7 @@ lists these no-cost allowances per month:
 - 5 GB outbound networking, then $0.12/GB
 
 Container images in Artifact Registry are billed separately; the cleanup
-policy keeps them small. Each crawl is one short request, and the CDN absorbs
+policy keeps them small. A cold sitemap read can issue up to twelve public GETs in two rounds. The CDN absorbs
 repeats, so expected cost at tester scale is $0. `maxInstances: 5` bounds the
 cost of a flood.
 

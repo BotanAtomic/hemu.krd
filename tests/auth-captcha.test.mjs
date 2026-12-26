@@ -800,6 +800,8 @@ test("iOS keeps all site-owned pages and static assets in the browser before the
     "/assets/index-abc123.js",
     "/robots.txt",
     "/sitemap.xml",
+    "/en/erbil/cars",
+    "/ckb/erbil/cars/toyota",
     "/404.html",
   ]) {
     assert.equal(firstMatch(path)?.exclude, true, path);

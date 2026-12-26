@@ -16,7 +16,7 @@ Use Node 22 and install dependencies with `npm ci`.
 | `npm run dev` | Start the Vite development server. |
 | `npm run build` | Type-check and build into `dist/`. |
 | `npm run preview` | Preview the built site locally. |
-| `npm test` | Test the CAPTCHA protocol and page, landing language, cache headers and shared links. |
+| `npm test` | Test the CAPTCHA protocol and page, landing language, cache headers, catalog and shared links. |
 | `npm run smoke -- https://hemu.krd` | Check hosted routes, app links and headers. |
 | `npm run deploy` | Build and deploy the Firebase Hosting target (not the preview function). |
 
@@ -33,6 +33,12 @@ the production API first and falls back to staging (`HEMU_BACKENDS` in
 `functions/.env`), so nothing changes at public launch. See
 [Shared links](docs/share-previews.md) for its configuration, local testing,
 deployment (Blaze plan) and cost.
+
+The same function serves the [public Erbil catalog](docs/share-previews.md#public-catalog)
+at `/<language>/erbil/cars`, its three makes, houses and apartments-for-rent.
+These collections and /sitemap.xml use only the production API. The landing
+page links to the catalog in the selected language. Hosting serves /robots.txt.
+
 `/privacy`, `/terms`, `/data-deletion`, `/support`, `/auth/captcha` and
 `/auth/callback` serve their own pages. Keep explicit rewrites ahead of `/*`,
 which must stay last; unknown deeper paths return HTTP 404.

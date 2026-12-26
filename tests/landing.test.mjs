@@ -56,6 +56,8 @@ test("the static first paint is the Sorani page, so index.html and the strings a
   assert.equal(text("availableNow"), t.availableNow);
   assert.equal(text("languageLabel"), t.languageLabel);
   assert.equal(text("contact"), t.contact);
+  assert.equal(text("browse"), t.browse);
+  assert(html.includes('href="/ckb/erbil/cars" data-t="browse"'));
   assert(html.includes(`<title>hemû — ${t.headline}</title>`));
   for (const [lang, meta] of Object.entries(LANGS))
     assert(html.includes(`<option value="${lang}"${lang === "ckb" ? " selected" : ""}>${meta.name}</option>`), lang);
