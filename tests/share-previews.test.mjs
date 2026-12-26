@@ -125,7 +125,7 @@ test("routes: listing and /u ids canonicalize to the compact link; usernames fol
   assert.deepEqual(routeFor(`/listing/${LISTING_ID}`), { kind: "listing", id: LISTING_ID, url: `https://hemu.krd${LISTING_PATH}` });
   assert.equal(routeFor(`/u/${compactUuid(SELLER_ID)}`).url, `https://hemu.krd/u/${compactUuid(SELLER_ID)}`);
   assert.deepEqual(routeFor("/Seller.One"), { kind: "username", username: "seller.one", url: "https://hemu.krd/seller.one" });
-  for (const ok of ["abc", "a_b", "a.b.c", "x".repeat(20), "007", "seller_one"]) assert.equal(routeFor(`/${ok}`)?.username, ok, ok);
+  for (const ok of ["abc", "a_b", "a.b.c", "x".repeat(20), "007", "seller_one", "hemu"]) assert.equal(routeFor(`/${ok}`)?.username, ok, ok);
   for (const bad of ["ab", "x".repeat(21), ".abc", "abc.", "_abc", "abc_", "a..b", "a._b", "a-b", "a b", "ab%63", "abç", "اسم"]) {
     assert.equal(routeFor(`/${bad}`), null, bad);
   }
