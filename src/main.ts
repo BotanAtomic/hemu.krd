@@ -1,4 +1,3 @@
-import './rum';
 import './styles.css';
 import labels from '../functions/catalog-labels.json' with { type: 'json' };
 import { PIECES } from './pieces';
