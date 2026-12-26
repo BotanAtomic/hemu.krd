@@ -22,7 +22,7 @@ test("only an explicit production homepage test loads the RUM SDK", async () => 
   const calls = [];
   const loadRum = async () => ({ datadogRum: { init: (options) => calls.push(options) } });
   for (const href of ["https://hemu.krd/", "https://hemu.krd/auth/callback#rum-test",
-    "https://hemu.krd/?x=1#rum-test", "https://preview.web.app/#rum-test",
+    "https://hemu.krd/?x=1#rum-test", "https://preview.web.app/#rum-test", "https://hemu.krd/en/home#rum-test",
     "https://hemu.krd/#rum-test"]) {
     runInNewContext(code, { location: new URL(href), loadRum });
     await new Promise((resolve) => setImmediate(resolve));
@@ -31,9 +31,12 @@ test("only an explicit production homepage test loads the RUM SDK", async () => 
   assert.equal(calls[0].env, "prod");
   assert.equal(calls[0].sessionReplaySampleRate, 0);
   assert.equal(calls[0].sessionPersistence, "memory");
-  const event = { view: { url: "https://hemu.krd/#rum-test", referrer: "private" } };
-  assert.equal(calls[0].beforeSend(event), true);
-  assert.deepEqual(event.view, { url: "https://hemu.krd/" });
+  // Datadog keeps the original value of a deleted field, so the referrer must be an empty string.
+  for (const url of ["https://hemu.krd/", "https://hemu.krd/en/home"]) {
+    const event = { view: { url: `${url}#rum-test`, referrer: "private" } };
+    assert.equal(calls[0].beforeSend(event), true);
+    assert.deepEqual(event.view, { url, referrer: "" });
+  }
 });
 
 test("only the homepage CSP adds Datadog EU intake", async () => {

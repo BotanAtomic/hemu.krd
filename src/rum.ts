@@ -1,4 +1,4 @@
-const local = import.meta.env.DEV && location.hostname === '127.0.0.1';
+const local = import.meta.env.DEV && ['localhost', '127.0.0.1'].includes(location.hostname);
 const productionTest = import.meta.env.PROD && location.href === 'https://hemu.krd/#rum-test';
 
 if ((local && location.pathname === '/') || productionTest) {
@@ -23,8 +23,10 @@ if ((local && location.pathname === '/') || productionTest) {
         ...(productionTest && { sessionPersistence: 'memory' as const }),
         beforeSend(event) {
           if (productionTest) {
-            event.view.url = 'https://hemu.krd/';
-            delete event.view.referrer;
+            // Changing language moves the page to /<language>/home, so keep the path and drop only the fragment.
+            event.view.url = event.view.url.replace(/#.*$/, '');
+            // The SDK ignores a deleted field; only another string replaces the referrer.
+            event.view.referrer = '';
           }
           return true;
         },
