@@ -1,3 +1,4 @@
+import './rum';
 import './styles.css';
 import { PIECES } from './pieces';
 import { LANGS, T, pageLang } from './translations';
