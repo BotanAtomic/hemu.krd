@@ -1,5 +1,5 @@
 // Firebase entry point. firebase.json rewrites /listing/<id>, /u/<id>, /<username>,
-// the Erbil catalog and sitemap here; see docs/share-previews.md.
+// the city catalog and sitemap here; see docs/share-previews.md.
 import { setGlobalOptions } from "firebase-functions/v2";
 import { onRequest } from "firebase-functions/v2/https";
 

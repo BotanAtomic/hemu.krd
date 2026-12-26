@@ -279,7 +279,8 @@ html[data-moved] .hint{ opacity:0 }
 .foot span{ padding:6px 0; user-select:all }
 .foot .browse summary{ cursor:pointer; padding:6px 0 }
 .foot .browse[open]{ flex-basis:100% }
-.foot .browse nav{ display:flex; flex-wrap:wrap; justify-content:center; gap:0 16px; max-width:860px; margin:auto }
+.foot .browse nav{ display:grid; grid-template-columns:repeat(auto-fit,minmax(min(238px,100%),1fr)); gap:0 14px; max-width:860px; margin:4px auto }
+.foot .browse a{ padding:8px 0; text-align:center }
 .foot .languages{ width:100%; display:flex; flex-wrap:wrap; justify-content:center; gap:0 16px }
 .foot .mail{ direction:ltr }
 

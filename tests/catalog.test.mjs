@@ -231,3 +231,83 @@ test("catalog clicks count only a fixed action, language and section, without pa
   assert.equal(calls.length, 0);
   assert.equal(logs.length, 3);
 });
+
+test("every allowed collection works in every language and uses an anonymous, routable click counter", async () => {
+  const script = await read("public/listing.js");
+  const rule = hosting.rewrites.find((item) => item.regex?.includes("catalog-click"));
+  const route = new RegExp(rule.regex, "u");
+  const { get, calls, logs } = client(() => json([]));
+  for (const [key, { city, slug, filters }] of collections) {
+    for (const lang of ["ckb", "ku", "en", "ar", "tr", "fa"]) {
+      const path = `/${lang}/${key}`;
+      assert(route.test(path), path);
+      const page = await get(path);
+      assert.equal(page.statusCode, 200);
+      assert(!page.body.includes("undefined"), path);
+      assert(page.body.includes(`rel="canonical" href="https://hemu.krd${path}"`));
+      assert.equal(page.body.match(/rel="alternate"/gu).length, 7);
+      assert.match(page.headers["X-Robots-Tag"], /^noindex/u);
+      for (const [, target] of page.body.matchAll(/href="\/[a-z]+\/([^"?]+)"/gu)) {
+        assert(target === "home" || collections.has(target), target);
+      }
+    }
+    const query = calls.at(-1).uri.searchParams;
+    assert.equal(query.get("locationId"), filters.locationId);
+    assert.equal(query.get("q"), filters.model ?? null);
+    assert(!query.has("attr.model"));
+    let click;
+    const sent = [];
+    const document = { querySelector: () => null, addEventListener: (_, listener) => { click = listener; } };
+    vm.runInNewContext(script, {
+      document, location: new URL(`https://hemu.krd/en/${key}?cursor=redacted`), URL, fetch: async (target) => sent.push(target),
+    });
+    click({ target: { closest: () => ({}) }, isTrusted: true });
+    const section = city === "erbil" ? slug : key;
+    assert.deepEqual(sent, [`/catalog-click/listing/en/${section}`]);
+    assert(route.test(sent[0]), sent[0]);
+    assert.equal((await get(sent[0], "HEAD")).statusCode, 204);
+    assert.deepEqual(logs.at(-1), { catalogClick: "listing", lang: "en", slug: section });
+  }
+  assert.equal(calls.length, collections.size);
+  for (const path of ["/en/duhok/houses", "/en/sulaymaniyah/cars/ford", "/en/erbil/cars/kia/corolla", "/en/erbil/phones/other"]) {
+    assert(!route.test(path));
+    assert.equal((await get(path)).statusCode, 404);
+  }
+  assert.equal(calls.length, collections.size);
+});
+
+test("a nearby city, a related model or an accessory cannot qualify a page", async () => {
+  const set = (item, attrs) => ({ ...item, summaryAttrs: Object.entries(attrs).map(([key, value]) => ({ key, value })) });
+  const iphone = (i) => set({ ...car(i), category: "electronics" }, { brand: "apple", type: "phone", model: "iPhone 15" });
+  const phones = Array.from({ length: 9 }, (_, i) => iphone(i));
+  for (const patch of [{ model: "iPhone 15 Pro" }, { model: "iPhone 16" }, { model: "" }, { type: "tablet" }, { brand: "other" }]) {
+    const near = set(iphone(10), { brand: "apple", type: "phone", model: "iPhone 15", ...patch });
+    const { get, calls } = client(() => json([...phones, near]));
+    const page = await get("/en/erbil/phones/apple/iphone-15?locationId=3&attr.type=accessory");
+    assert.equal(page.body.match(/href="\/listing\//gu).length, 9);
+    assert.match(page.headers["X-Robots-Tag"], /^noindex/u);
+    const q = calls[0].uri.searchParams;
+    assert.equal(q.get("locationId"), "1");
+    assert.equal(q.get("attr.type"), "phone");
+    assert.equal(q.get("attr.brand"), "apple");
+    assert.equal(q.get("q"), "iPhone 15");
+  }
+  const toyotas = stock.map((item, i) => set(item, { make: "toyota", model: i % 2 ? "Land Cruiser" : "landcruiser" }));
+  const { get } = client(() => json([...toyotas, set(car(11), { make: "toyota", model: "Land Cruiser Prado" })]));
+  const page = await get("/en/erbil/cars/toyota/land-cruiser");
+  assert.equal(page.body.match(/href="\/listing\//gu).length, 10);
+  assert.match(page.headers["X-Robots-Tag"], /^index,/u);
+  const local = stock.map((item, i) => ({ ...item, location: i % 2 ? { id: "2" } : { id: "71", parentCity: { id: "2" } } }));
+  const city = client(() => json([...local, car(11)]));
+  const result = await city.get("/en/sulaymaniyah/cars");
+  assert.equal(result.body.match(/href="\/listing\//gu).length, 10);
+  assert.match(result.headers["X-Robots-Tag"], /^index,/u);
+  assert(result.body.includes('href="/en/duhok/cars"'));
+  assert(result.body.includes('href="/en/sulaymaniyah/phones"'));
+  assert(result.body.includes("Cars for sale in Sulaymaniyah"));
+  assert.equal(city.calls[0].uri.searchParams.get("locationId"), "2");
+  const outside = await city.get("/en/duhok/cars");
+  assert(!outside.body.includes('href="/listing/'));
+  assert.match(outside.headers["X-Robots-Tag"], /^noindex/u);
+  assert.equal(city.calls[1].uri.searchParams.get("locationId"), "3");
+});

@@ -39,10 +39,11 @@ Vite builds a static home at `/<language>/home` for each of `ckb`, `ku`, `en`,
 assets. A direct link keeps its language. `/` still chooses one automatically.
 The two-segment paths leave root usernames such as `/ckb` available.
 
-The same function serves the [public Erbil catalog](docs/share-previews.md#public-catalog)
-at `/<language>/erbil/cars`, its three makes, houses and apartments-for-rent.
-These collections and /sitemap.xml use only the production API. The landing
-page links to the catalog in the selected language. Hosting serves /robots.txt.
+The function also serves the [public catalog](docs/share-previews.md#public-catalog)
+at `/<language>/<city>/<collection>`. The homepage links to the main categories
+in Erbil, Sulaymaniyah and Duhok. The catalog and `/sitemap.xml` use only the
+production API. Hosting serves `/robots.txt`. The public home identifies the
+site and organization with the app icon. `/app` is the canonical download page.
 
 `/privacy`, `/terms`, `/data-deletion`, `/support`, `/auth/captcha` and
 `/auth/callback` serve their own pages. Keep explicit rewrites ahead of `/*`,

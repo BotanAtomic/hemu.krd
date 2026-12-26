@@ -17,7 +17,7 @@ in `europe-west1`:
 | `/u/<id>` | same |
 | `/<username>` | `^/[A-Za-z0-9][A-Za-z0-9._]{1,18}[A-Za-z0-9]$` |
 
-The function also serves the [Erbil catalog](#public-catalog), sitemap and catalog clicks.
+The function also serves the [city catalog](#public-catalog), sitemap and catalog clicks.
 
 Hosting serves exact static files before rewrites, so `/privacy`, `/terms`,
 `/data-deletion`, `/support`, `/auth/*`, `/.well-known/*`, `/og.jpg`,
@@ -104,16 +104,17 @@ remove them from search engines. The function sends that header itself.
 
 ## Public catalog
 
-The six site languages each have an Erbil collection for cars, houses for sale
-and apartments for rent. Cars also have Toyota, Hyundai and Kia pages. The
-links work without JavaScript. Only the allowlist in functions/catalog.mjs
-can select filters. Production must be enabled. There is no staging fallback.
+The six site languages share the fixed city, category, brand and model routes
+in `functions/collections.mjs`. The home menus and city pages use the same
+category labels. Production must be enabled. There is no staging fallback.
 The car subtype has no separate deal field. Rent has no inferred billing period.
+Model queries may return similar items, so a card also needs an exact brand
+and model attribute match after normalizing case, spaces, underscores and hyphens.
 
 The first page uses the public one-item count probe, then its opaque cursor
 for up to 47 more items. These requests stay out of the API's search log.
 They share a 30-second per-collection cache across languages. Only active,
-unexpired public cards in Erbil or its neighborhoods qualify. Cards without a
+unexpired public cards in the selected city or its neighborhoods qualify. Cards without a
 usable photo or safe title are omitted. Positive car prices outside USD 100 to
 1,000,000 are omitted from this web selection to limit accessories and
 currency mistakes. A genuine listing can be excluded by that heuristic.
@@ -128,7 +129,8 @@ these pages. A failed read returns 503, including for an incomplete sitemap.
 On hemu.krd, listing.js makes a same-origin HEAD request for a catalog click
 and for a subsequent tap on the listing's app or store button when the referrer
 is a catalog page. The function logs only catalogClick (listing, intent or
-store), lang and slug for these requests. The counter omits credentials, referrers,
+store), lang and slug for these requests. Erbil keeps the original unprefixed
+slug. Other cities include their name in the slug. The counter omits credentials, referrers,
 listing ids and visitor ids. These are best-effort counts. A tap does not
 confirm an app open, a Google referral or a seller contact.
 
@@ -260,9 +262,9 @@ lists these no-cost allowances per month:
 - 5 GB outbound networking, then $0.12/GB
 
 Container images in Artifact Registry are billed separately; the cleanup
-policy keeps them small. A cold sitemap read can issue up to twelve public GETs in two rounds. The CDN absorbs
-repeats, so expected cost at tester scale is $0. `maxInstances: 5` bounds the
-cost of a flood.
+policy keeps them small. A cold sitemap read can issue up to two public GETs per
+collection, with at most six simultaneous reads per sitemap. Language variants
+reuse each result. The CDN caches a successful sitemap for one minute.
 
 `minInstances` is 0, so nothing is billed while idle. The trade-off is a cold
 start: the first crawl after a quiet period waits for the instance to start
