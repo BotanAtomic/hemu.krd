@@ -1,0 +1,56 @@
+{
+  "ckb": {
+    "erbil/cars": "ئۆتۆمبێل بۆ فرۆشتن لە هەولێر",
+    "erbil/houses": "خانوو بۆ فرۆشتن لە هەولێر",
+    "erbil/phones": "مۆبایل بۆ فرۆشتن لە هەولێر",
+    "sulaymaniyah/cars": "ئۆتۆمبێل بۆ فرۆشتن لە سلێمانی",
+    "sulaymaniyah/houses": "خانوو بۆ فرۆشتن لە سلێمانی",
+    "sulaymaniyah/phones": "مۆبایل بۆ فرۆشتن لە سلێمانی",
+    "duhok/cars": "ئۆتۆمبێل بۆ فرۆشتن لە دهۆک"
+  },
+  "en": {
+    "erbil/cars": "Cars for sale in Erbil",
+    "erbil/houses": "Houses for sale in Erbil",
+    "erbil/phones": "Phones for sale in Erbil",
+    "sulaymaniyah/cars": "Cars for sale in Sulaymaniyah",
+    "sulaymaniyah/houses": "Houses for sale in Sulaymaniyah",
+    "sulaymaniyah/phones": "Phones for sale in Sulaymaniyah",
+    "duhok/cars": "Cars for sale in Duhok"
+  },
+  "ku": {
+    "erbil/cars": "Otomobîlên ji bo firotinê li Hewlêrê",
+    "erbil/houses": "Xaniyên ji bo firotinê li Hewlêrê",
+    "erbil/phones": "Telefonên ji bo firotinê li Hewlêrê",
+    "sulaymaniyah/cars": "Otomobîlên ji bo firotinê li Silêmaniyê",
+    "sulaymaniyah/houses": "Xaniyên ji bo firotinê li Silêmaniyê",
+    "sulaymaniyah/phones": "Telefonên ji bo firotinê li Silêmaniyê",
+    "duhok/cars": "Otomobîlên ji bo firotinê li Dihokê"
+  },
+  "ar": {
+    "erbil/cars": "سيارات للبيع في أربيل",
+    "erbil/houses": "بيوت للبيع في أربيل",
+    "erbil/phones": "هواتف للبيع في أربيل",
+    "sulaymaniyah/cars": "سيارات للبيع في السليمانية",
+    "sulaymaniyah/houses": "بيوت للبيع في السليمانية",
+    "sulaymaniyah/phones": "هواتف للبيع في السليمانية",
+    "duhok/cars": "سيارات للبيع في دهوك"
+  },
+  "tr": {
+    "erbil/cars": "Erbil’de satılık otomobiller",
+    "erbil/houses": "Erbil’de satılık evler",
+    "erbil/phones": "Erbil’de satılık telefonlar",
+    "sulaymaniyah/cars": "Süleymaniye’de satılık otomobiller",
+    "sulaymaniyah/houses": "Süleymaniye’de satılık evler",
+    "sulaymaniyah/phones": "Süleymaniye’de satılık telefonlar",
+    "duhok/cars": "Duhok’ta satılık otomobiller"
+  },
+  "fa": {
+    "erbil/cars": "خودرو برای فروش در اربیل",
+    "erbil/houses": "خانه برای فروش در اربیل",
+    "erbil/phones": "گوشی برای فروش در اربیل",
+    "sulaymaniyah/cars": "خودرو برای فروش در سلیمانیه",
+    "sulaymaniyah/houses": "خانه برای فروش در سلیمانیه",
+    "sulaymaniyah/phones": "گوشی برای فروش در سلیمانیه",
+    "duhok/cars": "خودرو برای فروش در دهوک"
+  }
+}

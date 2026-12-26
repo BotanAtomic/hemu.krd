@@ -277,6 +277,9 @@ html[data-moved] .hint{ opacity:0 }
 .foot a{ text-decoration:none; padding:6px 0; display:inline-block }
 .foot a:hover{ text-decoration:underline }
 .foot span{ padding:6px 0; user-select:all }
+.foot .browse summary{ cursor:pointer; padding:6px 0 }
+.foot .browse[open]{ flex-basis:100% }
+.foot .browse nav{ display:flex; flex-wrap:wrap; justify-content:center; gap:0 16px; max-width:860px; margin:auto }
 .foot .languages{ width:100%; display:flex; flex-wrap:wrap; justify-content:center; gap:0 16px }
 .foot .mail{ direction:ltr }
 

@@ -803,6 +803,9 @@ test("iOS keeps all site-owned pages and static assets in the browser before the
     ...["ckb", "ku", "en", "ar", "tr", "fa"].map((lang) => `/${lang}/home`),
     "/en/home.html",
     "/en/erbil/cars",
+    "/ar/duhok/cars",
+    "/ku/sulaymaniyah/phones/apple",
+    "/brand-assets/hemu.png",
     "/ckb/erbil/cars/toyota",
     "/404.html",
   ]) {

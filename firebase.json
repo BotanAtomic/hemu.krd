@@ -43,7 +43,7 @@
         ]
       },
       {
-        "source": "/*/erbil/**",
+        "source": "/*/{erbil,duhok,sulaymaniyah}/**",
         "headers": [
           {
             "key": "Content-Security-Policy",
@@ -56,6 +56,12 @@
         "source": "/sitemap.xml",
         "headers": [
           { "key": "Cache-Control", "value": "public, max-age=30, s-maxage=60" }
+        ]
+      },
+      {
+        "source": "/signup{,/**}",
+        "headers": [
+          { "key": "X-Robots-Tag", "value": "noindex, follow" }
         ]
       },
       {
@@ -169,6 +175,7 @@
       }
     ],
     "redirects": [
+      { "source": "/app/index.html", "destination": "/app", "type": 301 },
       { "source": "/download", "destination": "/app", "type": 301 }
     ],
     "rewrites": [
@@ -191,7 +198,7 @@
         "destination": "/auth/callback/index.html"
       },
       {
-        "regex": "^/(?:sitemap[.]xml|catalog-click/(?:listing|intent|store)/(?:ckb|ku|en|ar|tr|fa)/(?:cars(?:/(?:toyota|hyundai|kia))?|houses|apartments-for-rent)|(?:ckb|ku|en|ar|tr|fa)/erbil/(?:cars(?:/(?:toyota|hyundai|kia))?|houses|apartments-for-rent))$",
+        "regex": "^/(?:sitemap[.]xml|catalog-click/(?:listing|intent|store)/(?:ckb|ku|en|ar|tr|fa)/(?:(?:cars(?:/(?:toyota(?:/(?:corolla|land-cruiser))?|hyundai(?:/tucson)?|kia|nissan|ford|chevrolet|bmw|mercedes-benz))?|phones(?:/(?:apple(?:/iphone-15)?|samsung))?|houses|apartments-for-rent)|(?:duhok/cars|sulaymaniyah/(?:cars(?:/toyota)?|houses|phones(?:/apple)?)))|(?:ckb|ku|en|ar|tr|fa)/(?:erbil/(?:cars(?:/(?:toyota(?:/(?:corolla|land-cruiser))?|hyundai(?:/tucson)?|kia|nissan|ford|chevrolet|bmw|mercedes-benz))?|phones(?:/(?:apple(?:/iphone-15)?|samsung))?|houses|apartments-for-rent)|(?:duhok/cars|sulaymaniyah/(?:cars(?:/toyota)?|houses|phones(?:/apple)?))))$",
         "run": { "serviceId": "sharepreview", "region": "europe-west1" }
       },
       {

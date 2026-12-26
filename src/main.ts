@@ -1,5 +1,6 @@
 import './rum';
 import './styles.css';
+import labels from '../functions/catalog-labels.json' with { type: 'json' };
 import { PIECES } from './pieces';
 import { STEPS, type Step, type Tone } from './tour';
 import { LANGS, T, pageLang } from './translations';
@@ -301,7 +302,11 @@ function applyLang() {
   $('#alertTitle').textContent = isolate(t.alert.title);
   $('#alertBody').textContent = t.alert.body;
   $('#alertTime').textContent = t.alert.time;
-  $('#browse').setAttribute('href', '/' + lang + '/erbil/cars');
+  for (const link of document.querySelectorAll<HTMLAnchorElement>('[data-catalog]')) {
+    const slug = link.dataset.catalog as keyof typeof labels.en;
+    link.href = `/${lang}/${slug}`;
+    link.textContent = labels[lang][slug];
+  }
   select.value = lang;
   $('#languageName').textContent = meta.name;
   select.setAttribute('aria-label', t.languageLabel);

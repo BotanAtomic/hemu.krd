@@ -1,10 +1,21 @@
+import labels from "./catalog-labels.json" with { type: "json" };
+import { collections } from "./collections.mjs";
 import { WORDMARK, WORDS } from "./listing-page.mjs";
 import { escapeHtml, formatPrice, SITE_ORIGIN } from "./preview.mjs";
 
 const copy = {
   ckb: {
+    phones: "لە hemû نرخ و وێنەی ئەو مۆبایلانە بەراورد بکە کە لە هەولێر بۆ فرۆشتن دانراون.",
+    allPhones: "هەموو مۆبایلەکان",
+    otherCities: "شارەکانی تر",
+    duhok: "لە hemû نرخ و وێنەی ئەو ئۆتۆمبێلانە بەراورد بکە کە لە دهۆک بۆ فرۆشتن دانراون.",
+    suliCars: "لە hemû نرخ و وێنەی ئەو ئۆتۆمبێلانە بەراورد بکە کە لە سلێمانی بۆ فرۆشتن دانراون.",
+    suliHouses: "لە hemû نرخ و وێنەی ئەو خانووانە بەراورد بکە کە لە سلێمانی بۆ فرۆشتن دانراون.",
+    suliPhones: "لە hemû نرخ و وێنەی ئەو مۆبایلانە بەراورد بکە کە لە سلێمانی بۆ فرۆشتن دانراون.",
+    suliMore: "ڕیکلامی زیاتر لە سلێمانی",
+    suliToyota: "Toyota لە سلێمانی",
     name: "کوردی — سۆرانی", tag: "ku-Arab", home: "سەرەکی", latest: "نوێترین ڕیکلامەکان",
-    cars: "ئۆتۆمبێل بۆ فرۆشتن لە هەولێر", houses: "خانوو بۆ فرۆشتن لە هەولێر", apartments: "ئەپارتمان بۆ کرێ لە هەولێر",
+    apartments: "ئەپارتمان بۆ کرێ لە هەولێر",
     descriptionCars: "لە hemû نرخ و وێنەی ئەو ئۆتۆمبێلانە بەراورد بکە کە لە هەولێر بۆ فرۆشتن دانراون.",
     descriptionHouses: "لە hemû نرخ و وێنەی ئەو خانووانە بەراورد بکە کە لە هەولێر بۆ فرۆشتن دانراون.",
     descriptionApartments: "لە hemû نرخ و وێنەی ئەو ئەپارتمانانە بەراورد بکە کە لە هەولێر بۆ کرێ دانراون.",
@@ -13,8 +24,17 @@ const copy = {
     unavailable: "تکایە دواتر دووبارە هەوڵ بدەرەوە.", more: "پەڕەی دواتر",
   },
   ku: {
+    phones: "Buhayê û wêneyên telefonên li Hewlêrê li ser hemû berawird bike.",
+    allPhones: "Hemû telefon",
+    otherCities: "Bajarên din",
+    duhok: "Buhayê û wêneyên otomobîlên li Dihokê li ser hemû berawird bike.",
+    suliCars: "Buhayê û wêneyên otomobîlên li Silêmaniyê li ser hemû berawird bike.",
+    suliHouses: "Buhayê û wêneyên xaniyên ji bo firotinê li Silêmaniyê li ser hemû berawird bike.",
+    suliPhones: "Buhayê û wêneyên telefonên li Silêmaniyê li ser hemû berawird bike.",
+    suliMore: "Reklamên din li Silêmaniyê",
+    suliToyota: "Toyota li Silêmaniyê",
     name: "Kurdî — Kurmancî", tag: "ku-Latn", home: "Destpêk", latest: "Reklamên herî nû",
-    cars: "Otomobîlên ji bo firotinê li Hewlêrê", houses: "Xaniyên ji bo firotinê li Hewlêrê", apartments: "Apartmanên bi kirê li Hewlêrê",
+    apartments: "Apartmanên bi kirê li Hewlêrê",
     descriptionCars: "Buhayê û wêneyên otomobîlên li Hewlêrê li ser hemû berawird bike.",
     descriptionHouses: "Buhayê û wêneyên xaniyên li Hewlêrê yên ji bo firotinê li ser hemû berawird bike.",
     descriptionApartments: "Buhayê û wêneyên apartmanên bi kirê li Hewlêrê li ser hemû berawird bike.",
@@ -22,8 +42,17 @@ const copy = {
     price: "Buhayê ji firoşkar bipirse", empty: "Niha tu reklam tune.", unavailable: "Paşê dîsa biceribîne.", more: "Rûpela din",
   },
   en: {
+    phones: "Compare prices and photos of phones for sale in Erbil on hemû.",
+    allPhones: "All phones",
+    otherCities: "Other cities",
+    duhok: "Compare asking prices, model years and photos of cars in Duhok on hemû.",
+    suliCars: "Compare prices, model years and photos of cars listed in Sulaymaniyah (Slemani) on hemû.",
+    suliHouses: "Compare asking prices, floor areas and photos of houses for sale in Sulaymaniyah on hemû.",
+    suliPhones: "Compare prices and photos of phones for sale in Sulaymaniyah on hemû.",
+    suliMore: "More in Sulaymaniyah",
+    suliToyota: "Toyota cars for sale in Sulaymaniyah",
     name: "English", home: "Home", latest: "Latest listings",
-    cars: "Cars for sale in Erbil", houses: "Houses for sale in Erbil", apartments: "Apartments for rent in Erbil",
+    apartments: "Apartments for rent in Erbil",
     descriptionCars: "Compare prices, model years and photos of cars listed in Erbil (Hewler) on hemû.",
     descriptionHouses: "Compare prices, floor areas and photos of houses for sale in Erbil (Hawler) on hemû.",
     descriptionApartments: "Compare prices, floor areas and photos of apartments for rent in Erbil (Hewler) on hemû.",
@@ -31,8 +60,17 @@ const copy = {
     price: "Ask the seller for the price", empty: "No listings available right now.", unavailable: "Please try again later.", more: "Next page",
   },
   ar: {
+    phones: "قارن أسعار وصور الهواتف المعروضة للبيع في أربيل على hemû.",
+    allPhones: "كل الهواتف",
+    otherCities: "مدن أخرى",
+    duhok: "قارن أسعار وصور السيارات المعروضة للبيع في دهوك على hemû.",
+    suliCars: "قارن أسعار وصور السيارات المعروضة للبيع في السليمانية على hemû.",
+    suliHouses: "قارن أسعار ومساحات وصور البيوت المعروضة للبيع في السليمانية على hemû.",
+    suliPhones: "قارن أسعار وصور الهواتف المعروضة للبيع في السليمانية على hemû.",
+    suliMore: "المزيد في السليمانية",
+    suliToyota: "سيارات Toyota للبيع في السليمانية",
     name: "العربية", home: "الرئيسية", latest: "أحدث الإعلانات",
-    cars: "سيارات للبيع في أربيل", houses: "بيوت للبيع في أربيل", apartments: "شقق للإيجار في أربيل",
+    apartments: "شقق للإيجار في أربيل",
     descriptionCars: "قارن أسعار وصور السيارات المعروضة للبيع في أربيل على hemû.",
     descriptionHouses: "قارن أسعار ومساحات وصور البيوت المعروضة للبيع في أربيل على hemû.",
     descriptionApartments: "قارن أسعار ومساحات وصور الشقق المعروضة للإيجار في أربيل على hemû.",
@@ -40,8 +78,17 @@ const copy = {
     price: "اسأل البائع عن السعر", empty: "لا توجد إعلانات متاحة الآن.", unavailable: "يرجى المحاولة لاحقًا.", more: "الصفحة التالية",
   },
   tr: {
+    phones: "Erbil’de satılık telefonların fiyatlarını ve fotoğraflarını hemû’da karşılaştır.",
+    allPhones: "Tüm telefonlar",
+    otherCities: "Diğer şehirler",
+    duhok: "Duhok’ta satılık otomobillerin fiyatlarını ve fotoğraflarını hemû’da karşılaştır.",
+    suliCars: "Süleymaniye’de satılık otomobillerin fiyatlarını ve fotoğraflarını hemû’da karşılaştır.",
+    suliHouses: "Süleymaniye’de satılık evlerin fiyatlarını, büyüklüklerini ve fotoğraflarını hemû’da karşılaştır.",
+    suliPhones: "Süleymaniye’de satılık telefonların fiyatlarını ve fotoğraflarını hemû’da karşılaştır.",
+    suliMore: "Süleymaniye’deki diğer ilanlar",
+    suliToyota: "Süleymaniye’de satılık Toyota otomobiller",
     name: "Türkçe", home: "Ana sayfa", latest: "En yeni ilanlar",
-    cars: "Erbil’de satılık otomobiller", houses: "Erbil’de satılık evler", apartments: "Erbil’de kiralık daireler",
+    apartments: "Erbil’de kiralık daireler",
     descriptionCars: "Erbil’de satılık otomobillerin fiyatlarını, model yıllarını ve fotoğraflarını hemû’da karşılaştır.",
     descriptionHouses: "Erbil’de satılık evlerin fiyatlarını, büyüklüklerini ve fotoğraflarını hemû’da karşılaştır.",
     descriptionApartments: "Erbil’de kiralık dairelerin fiyatlarını, büyüklüklerini ve fotoğraflarını hemû’da karşılaştır.",
@@ -49,8 +96,17 @@ const copy = {
     price: "Fiyatı satıcıya sor", empty: "Şu an ilan yok.", unavailable: "Lütfen daha sonra tekrar dene.", more: "Sonraki sayfa",
   },
   fa: {
+    phones: "قیمت و عکس گوشی‌های فروشی اربیل را در hemû مقایسه کنید.",
+    allPhones: "همهٔ گوشی‌ها",
+    otherCities: "شهرهای دیگر",
+    duhok: "قیمت و عکس خودروهای فروشی دهوک را در hemû مقایسه کنید.",
+    suliCars: "قیمت و عکس خودروهای فروشی سلیمانیه را در hemû مقایسه کنید.",
+    suliHouses: "قیمت، متراژ و عکس خانه‌های فروشی سلیمانیه را در hemû مقایسه کنید.",
+    suliPhones: "قیمت و عکس گوشی‌های فروشی سلیمانیه را در hemû مقایسه کنید.",
+    suliMore: "آگهی‌های بیشتر در سلیمانیه",
+    suliToyota: "خودروهای Toyota در سلیمانیه",
     name: "فارسی", home: "خانه", latest: "تازه‌ترین آگهی‌ها",
-    cars: "خودرو برای فروش در اربیل", houses: "خانه برای فروش در اربیل", apartments: "آپارتمان اجاره‌ای در اربیل",
+    apartments: "آپارتمان اجاره‌ای در اربیل",
     descriptionCars: "قیمت، سال ساخت و عکس خودروهای فروشی اربیل را در hemû مقایسه کنید.",
     descriptionHouses: "قیمت، متراژ و عکس خانه‌های فروشی اربیل را در hemû مقایسه کنید.",
     descriptionApartments: "قیمت، متراژ و عکس آپارتمان‌های اجاره‌ای اربیل را در hemû مقایسه کنید.",
@@ -60,8 +116,7 @@ const copy = {
 };
 
 export const languages = Object.keys(copy);
-const makes = { "cars/toyota": "Toyota", "cars/hyundai": "Hyundai", "cars/kia": "Kia" };
-const categories = ["cars", "houses", "apartments-for-rent"];
+const sections = [...collections.values()];
 
 const style = `
 *{box-sizing:border-box}
@@ -114,22 +169,35 @@ function cardHtml(card, lang, i) {
     </a>`;
 }
 
-export function catalogPage({ lang, slug, data, cursor, robots }) {
+export function catalogPage({ lang, collection, data, cursor, robots }) {
+  const { city, slug, key, label } = collection;
   const t = copy[lang];
-  const titles = { cars: t.cars, houses: t.houses, "apartments-for-rent": t.apartments };
-  const make = makes[slug];
-  const title = make ? t.make(make) : titles[slug];
-  const summary = slug === "houses" ? t.descriptionHouses : slug === "apartments-for-rent" ? t.descriptionApartments : t.descriptionCars;
-  const description = make ? title + " · " + summary : summary;
-  const path = (language, section = slug) => `/${language}/erbil/${section}`;
+  const [section, brand] = slug.split("/");
+  const base = `${city}/${section}`;
+  const category = labels[lang][base] ?? t.apartments;
+  const title = !label ? category : section === "phones" ? `${label} · ${category}` :
+    city === "sulaymaniyah" ? t.suliToyota : t.make(label);
+  const summary = {
+    "erbil/cars": t.descriptionCars, "erbil/houses": t.descriptionHouses, "erbil/phones": t.phones,
+    "erbil/apartments-for-rent": t.descriptionApartments, "duhok/cars": t.duhok,
+    "sulaymaniyah/cars": t.suliCars, "sulaymaniyah/houses": t.suliHouses, "sulaymaniyah/phones": t.suliPhones,
+  }[base];
+  const description = label ? title + " · " + summary : summary;
+  const path = (language, target = key) => `/${language}/${target}`;
   const canonical = SITE_ORIGIN + path(lang);
-  const link = (section, label) => `<a href="${path(lang, section)}"${slug === section && !cursor ? ' aria-current="page"' : ""}>${label}</a>`;
+  const link = (target, text) => `<a href="${path(lang, target)}"${key === target && !cursor ? ' aria-current="page"' : ""}>${text}</a>`;
   const alternatives = languages.map((language) =>
     `<link rel="alternate" hreflang="${copy[language].tag ?? language}" href="${SITE_ORIGIN}${path(language)}">`).join("\n  ");
   const menu = languages.map((language) =>
     `<a lang="${language}" dir="auto" href="${path(language)}"${language === lang ? ' aria-current="page"' : ""}>${copy[language].name}</a>`).join("");
-  const filters = slug.startsWith("cars") ? `<nav class="filters">${link("cars", t.all)}${Object.entries(makes).map(([section, name]) => link(section, name)).join("")}</nav>` : "";
-  const others = categories.filter((section) => section !== slug && !(make && section === "cars")).map((section) => link(section, titles[section])).join("");
+  const choices = sections.filter((c) => c.key.startsWith(base + "/") &&
+    (!c.filters.model || c.key.startsWith(`${base}/${brand}/`)));
+  const filters = choices.length ? `<nav class="filters">${link(base, section === "phones" ? t.allPhones : t.all)}${choices.map((c) => link(c.key, c.label)).join("")}</nav>` : "";
+  const others = sections.filter((c) => c.city === city && !c.label && c.key !== base)
+    .map((c) => link(c.key, labels[lang][c.key] ?? t.apartments)).join("");
+  const cities = sections.filter((c) => c.city !== city && c.slug === section)
+    .map((c) => link(c.key, labels[lang][c.key])).join("");
+  const more = city === "sulaymaniyah" ? t.suliMore : t.other;
   return `<!doctype html>
 <html lang="${lang}" dir="${WORDS[lang].rtl ? "rtl" : "ltr"}">
 <head>
@@ -154,14 +222,17 @@ export function catalogPage({ lang, slug, data, cursor, robots }) {
     <details><summary>${t.name}</summary><nav>${menu}</nav></details>
   </header>
   <main>
-    <h1>${cursor ? link(slug, title) : title}</h1>
+    <h1>${cursor ? link(key, title) : title}</h1>
     <p>${summary}</p>
     ${filters}
     <h2>${t.latest}</h2>
     ${data?.cards.length ? `<div class="grid" data-nosnippet>${data.cards.map((card, i) => cardHtml(card, lang, i)).join("\n    ")}</div>` : `<p>${data ? t.empty : t.unavailable}</p>`}
     ${data?.more ? `<a class="more" rel="next nofollow" href="${path(lang)}?cursor=${data.more}">${t.more}</a>` : ""}
   </main>
-  <footer><h2>${t.other}</h2><nav>${others}</nav></footer>
+  <footer>
+    ${others ? `<h2>${more}</h2><nav>${others}</nav>` : ""}
+    ${cities ? `<h2>${t.otherCities}</h2><nav>${cities}</nav>` : ""}
+  </footer>
   <script src="/listing.js"></script>
 </body>
 </html>`;

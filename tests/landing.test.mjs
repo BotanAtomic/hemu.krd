@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFile, stat } from "node:fs/promises";
 import test from "node:test";
 import vm from "node:vm";
+import labels from "../functions/catalog-labels.json" with { type: "json" };
 import { renderHome } from "../src/home.ts";
 import { LANGS, T } from "../src/translations.ts";
 
@@ -85,7 +86,10 @@ test("each home has complete copy, a matching screen and reciprocal language lin
       assert(html.includes(`${attr} content="${t.subheadline} ${t.downloadHint}"`));
     }
     assert(html.includes(`<h1 data-t="headline">${t.headline}</h1>`));
-    assert(html.includes(`href="/${lang}/erbil/cars" data-t="browse">${t.browse}</a>`));
+    assert(html.includes(`<summary data-t="browse">${t.browse}</summary>`));
+    for (const [slug, text] of Object.entries(labels[lang])) {
+      assert(html.includes(`href="/${lang}/${slug}">${text}</a>`));
+    }
     assert(html.includes(`src="/src/assets/screens/01-home-${lang}.webp"`));
     assert(html.includes(`<option value="${lang}" selected>${LANGS[lang].name}</option>`));
     assert.equal(html.match(/ selected>/gu).length, 1);
@@ -108,7 +112,7 @@ test("the static first paint is the Sorani page, so index.html and the strings a
   assert.equal(text("languageLabel"), t.languageLabel);
   assert.equal(text("contact"), t.contact);
   assert.equal(text("browse"), t.browse);
-  assert(html.includes('href="/ckb/erbil/cars" data-t="browse"'));
+  assert(renderHome(html).includes(`href="/ckb/erbil/cars">${labels.ckb["erbil/cars"]}</a>`));
   assert(html.includes(`<title>hemû — ${t.headline}</title>`));
   for (const [lang, meta] of Object.entries(LANGS))
     assert(html.includes(`<option value="${lang}"${lang === "ckb" ? " selected" : ""}>${meta.name}</option>`), lang);
@@ -224,4 +228,34 @@ test("every language says the app is available now on iPhone and Android", () =>
     assert(T[lang].availableNow, lang);
     assert(/iPhone/u.test(T[lang].downloadHint) && /Android/u.test(T[lang].downloadHint), lang);
   }
+});
+
+test("site identity uses the domain home and the original app icon, with a separate download page", async () => {
+  const template = await read("index.html");
+  const home = renderHome(template);
+  const blocks = [...home.matchAll(/<script type="application\/ld\+json">([^<]+)<\/script>/gu)];
+  assert.equal(blocks.length, 1);
+  const graph = JSON.parse(blocks[0][1])["@graph"];
+  const site = graph.find((item) => item["@type"] === "WebSite");
+  const org = graph.find((item) => item["@type"] === "Organization");
+  for (const entity of [site, org]) {
+    assert.equal(entity.url, "https://hemu.krd/");
+    assert.equal(entity.name, "hemû");
+    assert.equal(entity.alternateName, "Hemu");
+  }
+  assert.equal(site.publisher["@id"], org["@id"]);
+  assert.equal(org.logo, "https://hemu.krd/brand-assets/hemu.png");
+  const png = await readFile(new URL("../public/brand-assets/hemu.png", import.meta.url));
+  assert.equal(png.readUInt32BE(16), 1024);
+  assert.equal(png.readUInt32BE(20), 1024);
+  const app = await read("app/index.html");
+  assert(app.includes('<link rel="canonical" href="https://hemu.krd/app"'));
+  assert(app.includes(`<title>${T.ckb.getApp}</title>`));
+  for (const lang of Object.keys(LANGS)) {
+    assert(!renderHome(template, lang).includes("application/ld+json"));
+    assert(T[lang].getApp.includes("hemû"));
+  }
+  const { hosting } = JSON.parse(await read("firebase.json"));
+  const signup = hosting.headers.find((rule) => rule.source === "/signup{,/**}");
+  assert.deepEqual(signup.headers, [{ key: "X-Robots-Tag", value: "noindex, follow" }]);
 });

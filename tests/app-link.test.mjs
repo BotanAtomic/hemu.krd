@@ -128,7 +128,10 @@ test("/app has the language script, then the redirect script, first in the head,
 
 test("/download is a permanent alias of /app and /app is served before the username catch-all", async () => {
   const { hosting } = JSON.parse(await read("firebase.json"));
-  assert.deepEqual(hosting.redirects, [{ source: "/download", destination: "/app", type: 301 }]);
+  assert.deepEqual(hosting.redirects, [
+    { source: "/app/index.html", destination: "/app", type: 301 },
+    { source: "/download", destination: "/app", type: 301 },
+  ]);
   const sources = hosting.rewrites.map((rule) => rule.source ?? rule.regex);
   const app = sources.indexOf("/app");
   assert(app >= 0 && app < sources.findIndex((s) => s?.startsWith("^/[A-Za-z0-9]")));

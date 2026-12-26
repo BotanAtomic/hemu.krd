@@ -1,17 +1,8 @@
-// Public Erbil collections. Only these routes and filters can reach the API.
+// Public city collections. Only these routes and filters can reach the API.
 // A listing or profile link still uses the separate sharing rules.
 import { BACKENDS, cleanText, compactUuid, fetchPublic, publicImageUrl, SECURITY_HEADERS, SITE_ORIGIN, truncate } from "./preview.mjs";
 import { catalogPage, languages } from "./catalog-page.mjs";
-
-const car = { category: "vehicles", subtype: "car" };
-const collections = new Map([
-  ["cars", car],
-  ["houses", { category: "property", propertyType: "house", listingType: "for_sale" }],
-  ["apartments-for-rent", { category: "property", propertyType: "apartment", listingType: "for_rent" }],
-  ["cars/toyota", { ...car, make: "toyota" }],
-  ["cars/hyundai", { ...car, make: "hyundai" }],
-  ["cars/kia", { ...car, make: "kia" }],
-]);
+import { collections } from "./collections.mjs";
 
 const production = BACKENDS.production;
 const csp = SECURITY_HEADERS["Content-Security-Policy"].replace(
@@ -23,9 +14,10 @@ const cache = "public, max-age=30, s-maxage=60";
 const cursorPattern = /^[A-Za-z0-9_-]{4,2048}$/u;
 
 function queryFor(filters, cursor) {
-  const { category, ...attributes } = filters;
-  const query = new URLSearchParams({ locationId: "1", category, sort: "recent", limit: cursor ? "47" : "1", total: "false" });
+  const { locationId, category, model, ...attributes } = filters;
+  const query = new URLSearchParams({ locationId, category, sort: "recent", limit: cursor ? "47" : "1", total: "false" });
   for (const [key, value] of Object.entries(attributes)) query.set(`attr.${key}`, value);
+  if (model) query.set("q", model);
   if (cursor) query.set("cursor", cursor);
   return `/listings?${query}`;
 }
@@ -55,6 +47,9 @@ function attributeName(value) {
   return name.replace(/\b[a-z]/gu, (letter) => letter.toUpperCase());
 }
 
+// Normalize only separators and case. A different trim or model number stays distinct.
+const modelKey = (value) => cleanText(value).toLowerCase().replace(/[ _-]/gu, "");
+
 function select(items, filters, now) {
   const cards = new Map();
   const sellers = new Set();
@@ -62,11 +57,14 @@ function select(items, filters, now) {
   for (const item of items) {
     if (item?.status !== "active" || item.category !== filters.category || !(Date.parse(item.expiresAt) > now)) continue;
     const location = item.location;
-    if ((location?.parentCity ?? location)?.id !== "1") continue;
+    if ((location?.parentCity ?? location)?.id !== filters.locationId) continue;
     const id = typeof item.id === "string" && compactUuid(item.id);
     if (!id || cards.has(id)) continue;
     const attrs = new Map(Array.isArray(item.summaryAttrs) ? item.summaryAttrs.map((a) => [a?.key, a?.value]) : []);
     if (filters.make && cleanText(attrs.get("make")).toLowerCase() !== filters.make) continue;
+    if (filters.brand && cleanText(attrs.get("brand")).toLowerCase() !== filters.brand) continue;
+    if (filters.type && attrs.has("type") && attrs.get("type") !== filters.type) continue;
+    if (filters.model && modelKey(attrs.get("model")) !== modelKey(filters.model)) continue;
     if (filters.propertyType && (attrs.get("propertyType") !== filters.propertyType || attrs.get("listingType") !== filters.listingType)) continue;
     if (filters.subtype && attrs.has("subtype") && attrs.get("subtype") !== filters.subtype) continue;
     const photo = cardPhoto(item.cover?.cardUrl);
@@ -79,8 +77,8 @@ function select(items, filters, now) {
     // Limit obvious accessories and currency mistakes in the car collection.
     // Display the original amount, never a converted or inferred price.
     if (filters.subtype === "car" && item.priceUsd > 0 && (item.priceUsd < 100 || item.priceUsd > 1000000)) continue;
-    const detail = filters.category === "vehicles"
-      ? [attributeName(attrs.get("make")), model !== String(year) && model, Number.isInteger(year) && year].filter(Boolean).join(" ")
+    const detail = filters.category !== "property"
+      ? [attributeName(attrs.get("make") ?? attrs.get("brand")), model !== String(year) && model, Number.isInteger(year) && year].filter(Boolean).join(" ")
       : Number.isFinite(area) && area > 0 ? `${area} m²` : "";
     const price = item.priceLabel ? null : item.price;
     cards.set(id, { id, title, photo, detail, price, currency: item.currency, priceUnit: item.priceUnit });
@@ -94,7 +92,7 @@ function select(items, filters, now) {
 }
 
 async function load(slug, cursor, fetchImpl) {
-  const filters = collections.get(slug);
+  const { filters } = collections.get(slug);
   // Attribute-filtered first pages are logged as buyer searches. Start at the
   // public one-item count probe, then follow its cursor to keep crawls out of demand metrics.
   const read = async (position) => {
@@ -119,7 +117,7 @@ function sitemap(slugs) {
   const urls = [
     "/",
     ...languages.map((lang) => `/${lang}/home`),
-    ...slugs.flatMap((slug) => languages.map((lang) => `/${lang}/erbil/${slug}`)),
+    ...slugs.flatMap((slug) => languages.map((lang) => `/${lang}/${slug}`)),
   ];
   return `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
@@ -129,7 +127,7 @@ ${urls.map((path) => `  <url><loc>${SITE_ORIGIN}${path}</loc></url>`).join("\n")
 }
 
 export function createCatalog(fetchImpl, backends, log) {
-  // At most six entries per instance, shared across languages and sitemap requests.
+  // One first-page entry per fixed collection, shared across languages and sitemap requests.
   const recent = new Map();
   function read(slug, cursor) {
     if (!backends.includes(production)) return null;
@@ -144,9 +142,11 @@ export function createCatalog(fetchImpl, backends, log) {
   return async function catalog(url, send, method) {
     if (url.pathname.startsWith("/catalog-click/")) {
       const [, , action, lang, ...parts] = url.pathname.split("/");
+      // Existing Erbil counters retain their original paths and dimensions.
       const slug = parts.join("/");
+      const key = /^(duhok|sulaymaniyah)\//u.test(slug) ? slug : `erbil/${slug}`;
       if (method !== "HEAD" || url.search || !["listing", "intent", "store"].includes(action) ||
-          !languages.includes(lang) || !collections.has(slug)) {
+          !languages.includes(lang) || !collections.has(key)) {
         return send(404, "no-store", "");
       }
       log(JSON.stringify({ catalogClick: action, lang, slug }));
@@ -154,11 +154,17 @@ export function createCatalog(fetchImpl, backends, log) {
     }
     if (url.pathname === "/sitemap.xml") {
       const slugs = [...collections.keys()];
-      const pages = await Promise.all(slugs.map((slug) => read(slug)));
-      if (pages.includes(null)) return send(503, "no-store", "", { "Retry-After": "60" });
-      return send(200, cache, sitemap(slugs.filter((slug, i) => pages[i].eligible)), xml);
+      // Keep at most six simultaneous API reads on a cold sitemap.
+      const eligible = [];
+      for (let i = 0; i < slugs.length; i += 6) {
+        const batch = slugs.slice(i, i + 6);
+        const pages = await Promise.all(batch.map((slug) => read(slug)));
+        if (pages.includes(null)) return send(503, "no-store", "", { "Retry-After": "60" });
+        eligible.push(...batch.filter((_, n) => pages[n].eligible));
+      }
+      return send(200, cache, sitemap(eligible), xml);
     }
-    const [, lang, , ...parts] = url.pathname.split("/");
+    const [, lang, ...parts] = url.pathname.split("/");
     const slug = parts.join("/");
     const cursor = url.searchParams.get("cursor");
     if (!languages.includes(lang) || !collections.has(slug) || (cursor !== null && !cursorPattern.test(cursor))) {
@@ -168,7 +174,7 @@ export function createCatalog(fetchImpl, backends, log) {
     const robots = data?.eligible && !cursor ? "index, follow, noimageindex" : "noindex, follow, noimageindex";
     const headers = { "Content-Security-Policy": csp, "X-Robots-Tag": robots };
     if (!data) headers["Retry-After"] = "60";
-    const html = catalogPage({ lang, slug, data, cursor, robots });
+    const html = catalogPage({ lang, collection: collections.get(slug), data, cursor, robots });
     return send(data ? 200 : 503, data ? cache : "no-store", html, headers);
   };
 }

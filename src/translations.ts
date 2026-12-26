@@ -5,7 +5,7 @@
 // (onboarding.language) and each LANGS name (onboarding.langX in that
 // language's own bundle). The step titles are the store-screenshot headlines and
 // the step bodies and the alert are lines of the store description, word for word.
-// pageTitle, availableNow, downloadHint, browse and contact are site-only.
+// pageTitle, getApp, availableNow, downloadHint, browse and contact are site-only.
 // The Sorani strings of the first screen are also written into index.html (the
 // static first paint); tests/landing.test.mjs keeps the two in sync.
 
@@ -30,6 +30,7 @@ export const LANGS: Record<Lang, LangMeta> = {
 
 export interface Strings {
   pageTitle?: string;
+  getApp: string;
   headline: string;
   subheadline: string;
   availableNow: string;
@@ -45,13 +46,14 @@ export interface Strings {
 
 export const T: Record<Lang, Strings> = {
   en: {
+    getApp: 'Get hemû for iPhone or Android',
     pageTitle: 'hemû – Buy & Sell in Kurdistan | Kurdish Marketplace',
     headline: 'Everything, near you',
     subheadline: 'Buy and sell across Kurdistan — from Hewlêr to Amed.',
     availableNow: 'Available now',
     downloadHint: 'hemû is available now on iPhone and Android.',
     languageLabel: 'Language',
-    browse: 'Browse listings in Erbil',
+    browse: 'Browse listings',
     contact: 'Contact',
     steps: [
       { title: 'Sell in a minute from your camera', body: 'Take photos with your camera or choose them from your gallery.' },
@@ -65,12 +67,13 @@ export const T: Record<Lang, Strings> = {
     alert: { title: 'Mercedes under $30,000', body: '3 new listings in Hewlêr and Silêmanî', time: 'now' },
   },
   ckb: {
+    getApp: 'ئەپی hemû بۆ iPhone یان Android دابەزێنە',
     headline: 'هەموو شتێک، لە نزیکت',
     subheadline: 'بکڕە و بفرۆشە لە سەرانسەری کوردستان — لە هەولێرەوە تا ئامەد.',
     availableNow: 'ئێستا بەردەستە',
     downloadHint: 'ئەپی hemû ئێستا بۆ iPhone و Android بەردەستە.',
     languageLabel: 'زمان',
-    browse: 'ڕیکلامەکانی هەولێر ببینە',
+    browse: 'ڕیکلامەکان ببینە',
     contact: 'پەیوەندی',
     steps: [
       { title: 'لە یەک خولەکدا بە کامێراکەت بفرۆشە', body: 'بە کامێراکەت وێنە بگرە یان لە گەلەرییەوە هەڵیانبژێرە.' },
@@ -84,12 +87,13 @@ export const T: Record<Lang, Strings> = {
     alert: { title: 'مێرسیدس بە کەمتر لە ٣٠٬٠٠٠ دۆلار', body: '٣ ڕیکلامی نوێ لە هەولێر و سلێمانی', time: 'ئێستا' },
   },
   ku: {
+    getApp: 'hemû ji bo iPhone an Androidê daxe',
     headline: 'Her tişt, li nêzîkî te',
     subheadline: 'Li seranserê Kurdistanê bikire û bifiroşe — ji Hewlêrê heta Amedê.',
     availableNow: 'Niha berdest e',
     downloadHint: 'Sepana hemû niha ji bo iPhone û Androidê berdest e.',
     languageLabel: 'Ziman',
-    browse: 'Reklamên Hewlêrê bibîne',
+    browse: 'Reklaman bibîne',
     contact: 'Têkilî',
     steps: [
       { title: 'Bi kameraya xwe di xulekekê de bifiroşe', body: 'Bi kameraya xwe wêneyan bikişîne an ji galeriyê hilbijêre.' },
@@ -103,12 +107,13 @@ export const T: Record<Lang, Strings> = {
     alert: { title: 'Mercedes di bin $30.000 de', body: '3 reklamên nû li Hewlêrê û Silêmaniyê', time: 'niha' },
   },
   ar: {
+    getApp: 'نزّل تطبيق hemû على iPhone أو Android',
     headline: 'كل شيء، بالقرب منك',
     subheadline: 'بع واشترِ في كل كردستان — من Hewlêr إلى Amed.',
     availableNow: 'متوفر الآن',
     downloadHint: 'تطبيق hemû متوفر الآن على iPhone وAndroid.',
     languageLabel: 'اللغة',
-    browse: 'تصفّح إعلانات أربيل',
+    browse: 'تصفّح الإعلانات',
     contact: 'تواصل معنا',
     steps: [
       { title: 'بِع خلال دقيقة من كاميرتك', body: 'التقط الصور بكاميرتك أو اخترها من المعرض.' },
@@ -122,12 +127,13 @@ export const T: Record<Lang, Strings> = {
     alert: { title: 'مرسيدس بأقل من $30,000', body: '٣ إعلانات جديدة في أربيل والسليمانية', time: 'الآن' },
   },
   tr: {
+    getApp: 'iPhone veya Android için hemû’yu indir',
     headline: 'Her şey, yanı başında',
     subheadline: "Kürdistan'ın her yerinde al, sat — Hewlêr'den Amed'e.",
     availableNow: 'Şimdi yayında',
     downloadHint: "hemû uygulaması artık iPhone ve Android'de.",
     languageLabel: 'Dil',
-    browse: 'Erbil ilanlarına göz at',
+    browse: 'İlanlara göz at',
     contact: 'İletişim',
     steps: [
       { title: 'Kameranla bir dakikada sat', body: 'Fotoğrafları kameranla çek ya da galeriden seç.' },
@@ -141,12 +147,13 @@ export const T: Record<Lang, Strings> = {
     alert: { title: '$30,000 altı Mercedes', body: 'Erbil ve Süleymaniye’de 3 yeni ilan', time: 'şimdi' },
   },
   fa: {
+    getApp: 'دانلود hemû برای آیفون یا اندروید',
     headline: 'همه‌چیز، نزدیک تو',
     subheadline: 'خرید و فروش در سراسر کردستان — از Hewlêr تا Amed.',
     availableNow: 'اکنون در دسترس',
     downloadHint: 'اپلیکیشن hemû اکنون برای iPhone و Android در دسترس است.',
     languageLabel: 'زبان',
-    browse: 'آگهی‌های اربیل را ببینید',
+    browse: 'مشاهدهٔ آگهی‌ها',
     contact: 'تماس',
     steps: [
       { title: 'با دوربینت در یک دقیقه بفروش', body: 'با دوربین عکس بگیر یا از گالری انتخاب کن.' },

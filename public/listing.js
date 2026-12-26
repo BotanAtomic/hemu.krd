@@ -37,13 +37,14 @@
   if (!source) return;
   var page = new URL(source);
   if (page.origin !== location.origin) return;
-  var category = page.pathname.match(/^\/(ckb|ku|en|ar|tr|fa)\/erbil\/(cars(?:\/(?:toyota|hyundai|kia))?|houses|apartments-for-rent)$/);
+  var category = page.pathname.match(/^\/(ckb|ku|en|ar|tr|fa)\/(?:erbil\/((?:cars(?:\/(?:toyota(?:\/(?:corolla|land-cruiser))?|hyundai(?:\/tucson)?|kia|nissan|ford|chevrolet|bmw|mercedes-benz))?|phones(?:\/(?:apple(?:\/iphone-15)?|samsung))?|houses|apartments-for-rent))|((?:duhok\/cars|sulaymaniyah\/(?:cars(?:\/toyota)?|houses|phones(?:\/apple)?))))$/);
   if (!category) return;
+  var section = category[2] || category[3];
   document.addEventListener('click', function (event) {
     var link = event.target.closest(detail ? 'footer a' : '.grid a');
     if (!link || event.defaultPrevented || !event.isTrusted) return;
     var action = detail ? (link.protocol === 'intent:' ? 'intent' : 'store') : 'listing';
-    fetch('/catalog-click/' + action + '/' + category[1] + '/' + category[2], {
+    fetch('/catalog-click/' + action + '/' + category[1] + '/' + section, {
       method: 'HEAD', credentials: 'omit', cache: 'no-store', referrerPolicy: 'no-referrer', keepalive: true
     }).catch(function () {});
   });

@@ -25,6 +25,7 @@ export function createHandler({ backends, fetchImpl = fetch, indexSource = creat
   if (!Array.isArray(backends) || backends.length === 0 || !backends.every((backend) => known.includes(backend))) {
     throw new Error("unknown backend");
   }
+  const hidden = { "X-Robots-Tag": "noindex, follow" };
   const catalog = createCatalog(fetchImpl, backends, log);
   return async function handle(req, res) {
     const send = (status, cacheControl, body, extra = {}) => {
@@ -48,7 +49,7 @@ export function createHandler({ backends, fetchImpl = fetch, indexSource = creat
         // Unparseable: no route.
       }
       const path = url?.pathname ?? "/";
-      if (path === "/sitemap.xml" || path.startsWith("/catalog-click/") || /^\/[^/]+\/erbil\//u.test(path)) {
+      if (path === "/sitemap.xml" || path.startsWith("/catalog-click/") || /^\/[^/]+\/(?:erbil|duhok|sulaymaniyah)\//u.test(path)) {
         try {
           await catalog(url, send, req.method);
         } catch {
@@ -74,14 +75,14 @@ export function createHandler({ backends, fetchImpl = fetch, indexSource = creat
         return;
       }
       if (html === null) {
-        send(200, CACHE.unavailable, UNAVAILABLE_PAGE);
+        send(200, CACHE.unavailable, UNAVAILABLE_PAGE, hidden);
         return;
       }
-      // No card, or an index.html without the expected tags: the page exactly as Hosting serves it.
+      // A profile may fall back to the landing shell even after its metadata was resolved.
       const page = resolved.card ? applyCard(html, resolved.card) : null;
-      send(200, page ? resolved.cache : resolved.card ? CACHE.notFound : resolved.cache, page ?? html);
+      send(200, page ? resolved.cache : resolved.card ? CACHE.notFound : resolved.cache, page ?? html, hidden);
     } catch {
-      if (!res.headersSent) send(200, CACHE.unavailable, UNAVAILABLE_PAGE);
+      if (!res.headersSent) send(200, CACHE.unavailable, UNAVAILABLE_PAGE, hidden);
       else res.end();
     }
   };

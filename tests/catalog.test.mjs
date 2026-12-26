@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 import vm from "node:vm";
+import { collections } from "../functions/collections.mjs";
 import { createHandler } from "../functions/handler.mjs";
 import { BACKENDS, compactUuid } from "../functions/preview.mjs";
 
@@ -52,7 +53,7 @@ function client(answer, backends = both) {
 test("Hosting cannot replace catalog freshness or click privacy with the five-minute site default", async () => {
   const { get } = client(() => json(stock));
   const siteRule = hosting.headers.findIndex((rule) => rule.source === "**");
-  for (const [source, path] of [["/*/erbil/**", url], ["/sitemap.xml", "/sitemap.xml"], ["/catalog-click/**", "/catalog-click/listing/en/cars"]]) {
+  for (const [source, path] of [["/*/{erbil,duhok,sulaymaniyah}/**", url], ["/sitemap.xml", "/sitemap.xml"], ["/catalog-click/**", "/catalog-click/listing/en/cars"]]) {
     const index = hosting.headers.findIndex((rule) => rule.source === source);
     assert(index > siteRule, source);
     const cache = hosting.headers[index].headers.find(({ key }) => key === "Cache-Control");
@@ -70,7 +71,7 @@ test("six server-rendered, mutually linked languages share production reads and 
     const lang = langs[i];
     assert.equal(page.statusCode, 200);
     assert.equal(page.headers["X-Robots-Tag"], "index, follow, noimageindex");
-    assert.equal(page.headers["Content-Security-Policy"], hosting.headers.find((rule) => rule.source === "/*/erbil/**").headers[0].value);
+    assert.equal(page.headers["Content-Security-Policy"], hosting.headers.find((rule) => rule.source === "/*/{erbil,duhok,sulaymaniyah}/**").headers[0].value);
     assert(!page.headers["Content-Security-Policy"].includes(new URL(BACKENDS.staging.apiUrl).host));
     assert(page.body.includes(`<html lang="${lang}" dir="${["ckb", "ar", "fa"].includes(lang) ? "rtl" : "ltr"}">`));
     assert(page.body.includes(`<a href="/${lang}/home" aria-label="hemû`));
@@ -149,6 +150,7 @@ test("a removed, unsafe, expired, wrong-city or miscategorized card cannot pass 
 
 test("sitemap includes only qualified combinations and their languages, never shares or rental shortages", async () => {
   const { get, calls } = client((q) => {
+    if (q.get("locationId") !== "1" || q.get("category") === "electronics") return json([]);
     if (q.get("category") === "vehicles") return json(stock);
     return json(stock.slice(0, q.get("attr.listingType") === "for_sale" ? 10 : 6).map((item) => ({
       ...item, category: "property", summaryAttrs: [
@@ -171,10 +173,10 @@ test("sitemap includes only qualified combinations and their languages, never sh
   assert(result.body.includes("125 m²"));
   assert(!result.body.includes("/ month"));
   assert.match(result.headers["X-Robots-Tag"], /^noindex,/u);
-  const propertyQueries = calls.filter(({ uri }) => uri.searchParams.get("category") === "property")
+  const propertyQueries = calls.filter(({ uri }) => uri.searchParams.get("category") === "property" && uri.searchParams.get("locationId") === "1")
     .map(({ uri }) => [uri.searchParams.get("attr.propertyType"), uri.searchParams.get("attr.listingType")]);
   assert.deepEqual(propertyQueries, [["house", "for_sale"], ["apartment", "for_rent"]]);
-  assert.equal(calls.length, 6);
+  assert.equal(calls.length, collections.size);
   assert.equal(await read("public/robots.txt"), "User-agent: *\nAllow: /\nSitemap: https://hemu.krd/sitemap.xml\n");
 });
 
