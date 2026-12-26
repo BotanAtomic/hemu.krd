@@ -318,7 +318,7 @@ function applyLang() {
   root.dir = meta.dir;
   root.dataset.lang = lang;
   side = meta.dir === 'rtl' ? -1 : 1;
-  document.title = `hemû — ${t.headline}`;
+  document.title = t.pageTitle ?? `hemû — ${t.headline}`;
   const text: Record<string, string> = {
     headline: t.headline,
     subheadline: t.subheadline,
