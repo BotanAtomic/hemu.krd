@@ -24,8 +24,11 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
-      - run: npm run build
-        # Both are public browser identifiers. Without them the build leaves out Datadog RUM.
+      - name: Build and verify the optional RUM test
+        # These are browser identifiers. Never use a Datadog API or application key.
+        run: |
+          npm run build
+          node scripts/verify-rum-build.mjs
         env:
           VITE_DD_APPLICATION_ID: ${{ vars.VITE_DD_APPLICATION_ID }}
           VITE_DD_CLIENT_TOKEN: ${{ vars.VITE_DD_CLIENT_TOKEN }}
