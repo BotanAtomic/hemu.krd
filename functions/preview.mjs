@@ -2,9 +2,8 @@
 //
 // Chat apps read a page's preview tags without running its JavaScript. This
 // module fills those tags from the backend's public, unauthenticated API. A
-// profile link serves the site's own index.html with only those tags changed;
-// a listing link serves the listing's page (listing-page.mjs). handler.mjs
-// answers the requests.
+// listing link serves the listing's page (listing-page.mjs), a profile link the
+// seller's (seller-page.mjs). handler.mjs answers the requests.
 //
 // No dependencies: firebase.json routes the requests here through
 // functions/index.mjs, and the repository's tests import this file directly.
@@ -557,7 +556,19 @@ export function createIndexSource(fetchImpl = fetch, now = Date.now) {
   };
 }
 
-/** One backend's answer: {state:"found"|"notFound"|"error", card?, listing?, photos?, outcome, id?}. Never throws. */
+/** How many of a seller's listings the shop page shows, newest first. */
+export const SHOP_LISTINGS = 48;
+
+/** The seller's newest active listings, each with its public `photo` or null; null when they could not be read. Never throws. */
+async function sellerListings(id, backend, fetchImpl) {
+  const result = await fetchPublic(backend, `/users/${encodeURIComponent(id)}/listings?limit=${SHOP_LISTINGS}&total=false`, fetchImpl);
+  if (result.status !== "ok" || !Array.isArray(result.body?.items)) return null;
+  return result.body.items
+    .filter((item) => item?.status === "active" && item.sellerId === id && UUID.test(item.id) && cleanText(item.title))
+    .map((item) => ({ ...item, photo: publicImageUrl(item.cover?.cardUrl, backend.apiUrl) }));
+}
+
+/** One backend's answer: {state:"found"|"notFound"|"error", card?, listing?, photos?, profile?, listings?, partial?, outcome, id?}. Never throws. */
 async function lookup(route, backend, path, fetchImpl, labels) {
   const result = await fetchPublic(backend, path, fetchImpl);
   const logId = route.id ?? null;
@@ -574,14 +585,18 @@ async function lookup(route, backend, path, fetchImpl, labels) {
     : profileCard(result.body, route, backend.apiUrl, labels);
   if (!card) return { state: "notFound", outcome: "hidden" };
   const id = route.kind === "username" ? String(result.body.id).toLowerCase() : logId;
-  if (route.kind !== "listing") return { state: "found", card, outcome: "found", id };
+  if (route.kind !== "listing") {
+    const listings = await sellerListings(id, backend, fetchImpl);
+    return { state: "found", card, outcome: "found", id, ...(listings ? { profile: result.body, avatar: publicImageUrl(result.body.avatarUrl, backend.apiUrl), listings } : { partial: true }) };
+  }
   if (result.body.status === "sold") return { state: "found", card, outcome: "sold", id };
   return { state: "found", card, listing: result.body, photos: listingPhotos(result.body, backend.apiUrl), outcome: "found", id };
 }
 
 /**
  * Resolve a route to {card, cache, outcome, id, backend}, with {listing, photos}
- * for a listing a visitor can still contact about. `backends` are asked
+ * for a listing a visitor can still contact about, and {profile, listings} for a
+ * seller whose listings could be read. `backends` are asked
  * in order, one at a time; the first that finds the item wins. A not-found
  * moves on, and so does an error, but an error on the way makes the cache
  * lifetime short (the item may exist where we could not look). Never throws.
@@ -598,8 +613,8 @@ export async function resolveCard(route, backends, fetchImpl = fetch, labels = L
   for (const backend of backends) {
     const answer = await lookup(route, backend, path, fetchImpl, labels);
     if (answer.state === "found") {
-      const { state, ...found } = answer;
-      return { ...found, cache: sawError ? CACHE.error : CACHE.found, backend: backend.name };
+      const { state, partial, ...found } = answer;
+      return { ...found, cache: sawError || partial ? CACHE.error : CACHE.found, backend: backend.name };
     }
     if (answer.state === "error") sawError = true;
     else if (answer.outcome === "hidden") sawHidden = true;
