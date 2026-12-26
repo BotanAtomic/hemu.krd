@@ -181,12 +181,13 @@ const USERNAME = /^[a-z0-9][a-z0-9._]{1,18}[a-z0-9]$/u;
 /**
  * Words the backend reserves as usernames plus every name the site serves
  * itself. Hosting serves static files before any rewrite, so this is a second
- * line: these never cause a backend call.
+ * line: these never cause a backend call. "hemu" is reserved there too, but is
+ * left out: it is the official account's username.
  */
 export const RESERVED_USERNAMES = new Set([
   // app.reserved_usernames (backend baseline reference data).
   "about", "account", "accounts", "admin", "administrator", "api", "app", "auth", "bot", "chat",
-  "contact", "favicon.png", "favorites", "help", "hemu", "legal.css", "listing", "listings", "login",
+  "contact", "favicon.png", "favorites", "help", "legal.css", "listing", "listings", "login",
   "me", "moderator", "null", "official", "og.png", "onboarding", "privacy", "robots.txt", "root",
   "search", "security", "sell", "seller", "settings", "signup", "sitemap.xml", "staff", "support",
   "system", "terms", "undefined", "user", "username", "www",

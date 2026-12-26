@@ -23,7 +23,8 @@ Hosting serves exact static files before rewrites, so `/privacy`, `/terms`,
 rewritten to `index.html` before the username rule. Any other path, such as
 `/listing/x` or `/listing/a/b`, keeps the old rewrites. The function applies the
 backend's full username rule: 3–20 characters, no `..`, `._` or `__`. It also
-refuses the backend's reserved names and the site's own file names. Those paths
+refuses the backend's reserved names, except `hemu`, the official account's
+username, and the site's own file names. Those paths
 never cause a backend call.
 
 ## Cards
