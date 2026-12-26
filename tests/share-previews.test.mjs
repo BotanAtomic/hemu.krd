@@ -34,7 +34,6 @@ const STORAGE = "https://vtuvotfgjhpkygrzxlom.supabase.co/storage/v1/render/imag
 const CDN = "https://media.hemu.krd";
 const LRI = String.fromCodePoint(0x2066);
 const PDI = String.fromCodePoint(0x2069);
-const escapeText = (value) => value.replaceAll("'", "&#39;");
 const RLO = String.fromCodePoint(0x202e);
 const ltr = (value) => `${LRI}${value}${PDI}`;
 
@@ -551,7 +550,6 @@ test("the listing's buttons lead to that listing: the app, or a store that hands
   assert(body.includes('<a class="cta" href="https://apps.apple.com/app/id6805621903">'));
   assert(body.includes(`<meta name="apple-itunes-app" content="app-id=6805621903, app-argument=https://hemu.krd${LISTING_PATH}" />`));
   assert.equal(body.split(`href="${play}"`).length, 2, "the Google Play button of a computer");
-  assert.equal(body.split(WORDS.en.installHint).length, 3, "both phones are told to come back to the link");
 });
 
 const shopItem = (id, overrides = {}) => ({
@@ -581,12 +579,12 @@ test("a seller link shows the seller and their listings in the visitor's languag
     ku: ["Hewlêr · Ji 2026 ve endam e", "19 reklam · 2 firotî"],
     en: ["Hewlêr · Member since 2026", "19 listings · 2 sold", "Contact seller"],
     ar: ["عضو منذ ٢٠٢٦", "١٩ إعلانًا · ٢ مباعة"],
-    tr: ["2026'den beri üye", "19 ilan · 2 satılan"],
+    tr: ["2026 yılından beri üye", "19 ilan · 2 satıldı"],
     fa: ["عضو از ۲۰۲۶", "۱۹ آگهی · ۲ فروخته‌شده"],
   };
   assert.deepEqual(Object.keys(SELLER_WORDS), Object.keys(WORDS));
   for (const [language, texts] of Object.entries(expected)) {
-    for (const text of [...texts, SELLER_WORDS[language].hint]) assert(visibleText(body, language).includes(escapeText(text)), `${language}: ${text}`);
+    for (const text of texts) assert(visibleText(body, language).includes(text), `${language}: ${text}`);
   }
   assert.deepEqual([...body.matchAll(/<li><a href="([^"]+)"/gu)].map(([, href]) => href), ["1", "2"].map((digit) => `/listing/${compactUuid(uuid(digit))}`));
   assert(!body.includes("evil.example"));

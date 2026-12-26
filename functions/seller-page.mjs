@@ -6,28 +6,26 @@
 import { appBanner, appFooter, localized, page, placeName } from "./listing-page.mjs";
 import { compactUuid, escapeHtml, formatPrice, renderTags, shareableUsername, truncate } from "./preview.mjs";
 
-/** The app's own wording (mobile locales/<language>/common.json), but for `hint`, which only the site shows. */
+/** The app's own wording (mobile locales/<language>/common.json),
+ * but for two corrections: a Turkish suffix that fits every year, and "reklam" in the empty Kurmancî page. */
 export const SELLER_WORDS = Object.freeze({
   ckb: {
     memberSince: (year) => `ئەندام لە ساڵی ${year}ەوە`,
     listings: { other: (n) => `${n} ڕیکلام` },
     sold: "فرۆشراو",
     empty: "ئێستا هیچ ڕیکلامێکی نییە",
-    hint: "دوای دامەزراندنی ئەپی hemû، دووبارە کرتە لە هەمان بەستەر بکە بۆ بینینی ئەم فرۆشیارە لە ئەپەکەدا.",
   },
   ku: {
     memberSince: (year) => `Ji ${year} ve endam e`,
     listings: { other: (n) => `${n} reklam` },
     sold: "firotî",
-    empty: "Niha tiştek nehatiye lîstekirin",
-    hint: "Piştî ku te hemû saz kir, dîsa li heman girêdanê bitikîne da ku ev firoşkar vebe.",
+    empty: "Niha reklam tune ne",
   },
   en: {
     memberSince: (year) => `Member since ${year}`,
     listings: { one: (n) => `${n} listing`, other: (n) => `${n} listings` },
     sold: "sold",
     empty: "Nothing listed right now",
-    hint: "Once hemû is installed, tap the same link again to open this seller.",
   },
   ar: {
     memberSince: (year) => `عضو منذ ${year}`,
@@ -41,21 +39,18 @@ export const SELLER_WORDS = Object.freeze({
     },
     sold: "مباعة",
     empty: "لا توجد إعلانات الآن",
-    hint: "بعد تثبيت hemû، اضغط على الرابط نفسه مرة أخرى لفتح صفحة هذا البائع.",
   },
   tr: {
-    memberSince: (year) => `${year}'den beri üye`,
+    memberSince: (year) => `${year} yılından beri üye`,
     listings: { other: (n) => `${n} ilan` },
-    sold: "satılan",
+    sold: "satıldı",
     empty: "Şu anda ilan yok",
-    hint: "hemû’yu yükledikten sonra bu satıcıyı açmak için aynı bağlantıya tekrar dokun.",
   },
   fa: {
     memberSince: (year) => `عضو از ${year}`,
     listings: { other: (n) => `${n} آگهی` },
     sold: "فروخته‌شده",
     empty: "اکنون آگهی‌ای وجود ندارد",
-    hint: "بعد از نصب hemû، دوباره روی همان پیوند بزن تا صفحهٔ این فروشنده باز شود.",
   },
 });
 
@@ -121,6 +116,6 @@ export function sellerPage({ profile, listings, avatar, card, id }) {
       ${counts ? `<p class="counts">${counts}</p>` : ""}
       ${listings.length ? `<ul class="shop">${listings.map(shopItem).join("")}</ul>` : `<p class="empty">${localized((_, language) => SELLER_WORDS[language].empty)}</p>`}
     </main>`,
-    footer: appFooter({ url: card.url, medium: "profile", publicId: compactUuid(id), hint: (_, language) => SELLER_WORDS[language].hint }),
+    footer: appFooter({ url: card.url, medium: "profile", publicId: compactUuid(id) }),
   });
 }

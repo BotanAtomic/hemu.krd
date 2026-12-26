@@ -71,8 +71,6 @@ The main button leads to the same listing in the app:
 - **iPhone.** The App Store tells an app nothing about where an install came
   from. Safari draws Apple's own banner (`apple-itunes-app`), whose button opens
   the listing when hemû is installed.
-- **Both** say under the button to tap the link again once hemû is installed: the
-  app then opens the listing, whatever the store passed on.
 - **Anything else.** Both store buttons.
 
 A sold, deleted or hidden listing gets a short page saying so, with a button to

@@ -18,13 +18,12 @@ export const LISTING_HEADERS = Object.freeze({
   "X-Robots-Tag": "noindex",
 });
 
-/** The app's own wording (mobile locales/<language>/common.json), but for `installHint`, which only the site shows. */
+/** The app's own wording (mobile locales/<language>/common.json). */
 export const WORDS = Object.freeze({
   ckb: {
     numberLocale: "ckb-IQ",
     rtl: true,
     contactSeller: "پەیوەندی بە فرۆشیارەوە بکە",
-    installHint: "دوای دامەزراندنی ئەپی hemû، دووبارە کرتە لە هەمان بەستەر بکە بۆ کردنەوەی ئەم ڕیکلامە.",
     availableNow: "ئێستا بەردەستە",
     soldTitle: "ئەم ڕیکلامە فرۆشراوە",
     soldBody: "چیتر بەردەست نییە.",
@@ -55,7 +54,6 @@ export const WORDS = Object.freeze({
     numberLocale: "ku",
     rtl: false,
     contactSeller: "Têkilî bi firoşkar re",
-    installHint: "Piştî ku te hemû saz kir, dîsa li heman girêdanê bitikîne da ku ev reklam vebe.",
     availableNow: "Niha berdest e",
     soldTitle: "Ev reklam hatiye firotin",
     soldBody: "Êdî berdest nîne.",
@@ -86,7 +84,6 @@ export const WORDS = Object.freeze({
     numberLocale: "en",
     rtl: false,
     contactSeller: "Contact seller",
-    installHint: "Once hemû is installed, tap the same link again to open this listing.",
     availableNow: "Available now",
     soldTitle: "This listing is sold",
     soldBody: "It’s no longer available.",
@@ -117,7 +114,6 @@ export const WORDS = Object.freeze({
     numberLocale: "ar-IQ",
     rtl: true,
     contactSeller: "التواصل مع البائع",
-    installHint: "بعد تثبيت hemû، اضغط على الرابط نفسه مرة أخرى لفتح هذا الإعلان.",
     availableNow: "متوفر الآن",
     soldTitle: "هذا الإعلان مُباع",
     soldBody: "لم يعد متاحًا.",
@@ -148,7 +144,6 @@ export const WORDS = Object.freeze({
     numberLocale: "tr-TR",
     rtl: false,
     contactSeller: "Satıcıya ulaş",
-    installHint: "hemû’yu yükledikten sonra bu ilanı açmak için aynı bağlantıya tekrar dokun.",
     availableNow: "Şimdi yayında",
     soldTitle: "Bu ilan satıldı",
     soldBody: "Artık mevcut değil.",
@@ -179,7 +174,6 @@ export const WORDS = Object.freeze({
     numberLocale: "fa-IR",
     rtl: true,
     contactSeller: "ارتباط با فروشنده",
-    installHint: "بعد از نصب hemû، دوباره روی همان پیوند بزن تا این آگهی باز شود.",
     availableNow: "اکنون در دسترس",
     soldTitle: "این آگهی فروخته شده است",
     soldBody: "دیگر موجود نیست.",
@@ -292,7 +286,6 @@ footer{position:sticky;bottom:0;padding-top:12px;padding-bottom:max(14px,env(saf
 .cta{display:flex;align-items:center;justify-content:center;gap:9px;min-height:56px;padding:12px 22px;border-radius:28px;background:var(--orange);
   color:#FFFFFF;font-size:17px;font-weight:650;text-align:center;text-decoration:none}
 .cta svg{width:21px;height:21px;flex:none}
-.hint{margin:10px 0 0;font-size:13px;line-height:1.45;text-align:center;color:var(--muted);text-wrap:balance}
 .stores{display:flex;flex-wrap:wrap;justify-content:center;gap:10px}
 .store{display:flex;align-items:center;justify-content:center;gap:10px;height:56px;padding:0 22px 0 18px;border-radius:14px;background:var(--ink);
   color:#FFFFFF;text-decoration:none}
@@ -329,23 +322,22 @@ ${footer}  </body>
 
 const CHAT_ICON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 11.6a8.1 8.1 0 0 1-8.4 7.8 9 9 0 0 1-3.6-.75L4 20l1.3-3.7a7.4 7.4 0 0 1-1.7-4.7 8.1 8.1 0 0 1 8.5-7.8 8.1 8.1 0 0 1 8.4 7.8Z"/></svg>`;
 
-const contactButton = (href, hint) =>
-  `<a class="cta" href="${escapeHtml(href)}">${CHAT_ICON}<span>${localized((words) => words.contactSeller)}</span></a>
-        <p class="hint">${localized(hint)}</p>`;
+const contactButton = (href) =>
+  `<a class="cta" href="${escapeHtml(href)}">${CHAT_ICON}<span>${localized((words) => words.contactSeller)}</span></a>`;
 
 /** Safari draws this banner itself: it opens the link when hemû is installed and the App Store when it is not. */
 export const appBanner = (url) =>
   `    <meta name="apple-itunes-app" content="app-id=${APP_STORE_ID}, app-argument=${escapeHtml(url)}" />\n`;
 
 /** The button that leads to `url` in the app, for each kind of device. `medium` and `publicId` name the item to Google Play. */
-export function appFooter({ url, medium, publicId, hint }) {
+export function appFooter({ url, medium, publicId }) {
   const play = googlePlay(publicId, medium);
   return `    <footer>
       <div data-for="ios">
-        ${contactButton(APP_STORE, hint)}
+        ${contactButton(APP_STORE)}
       </div>
       <div data-for="android" data-play="${escapeHtml(play)}">
-        ${contactButton(androidIntent(url, play), hint)}
+        ${contactButton(androidIntent(url, play))}
       </div>
       <div data-for="any">
         <div class="stores">${storeButton(APP_STORE, "apple", "App Store")}${storeButton(play, "play", "Google Play")}</div>
@@ -373,7 +365,7 @@ export function listingPage({ listing, photos, card }) {
       ${slides.length ? `<ul class="photos">${slides.join("")}</ul>` : ""}
       ${about ? `<p class="about" dir="auto">${escapeHtml(about)}</p>` : ""}
     </main>`,
-    footer: appFooter({ url: card.url, medium: "listing", publicId, hint: (words) => words.installHint }),
+    footer: appFooter({ url: card.url, medium: "listing", publicId }),
   });
 }
 
