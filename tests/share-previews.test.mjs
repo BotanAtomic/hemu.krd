@@ -367,7 +367,8 @@ test("HEAD answers headers only; other methods are refused; security headers mat
   for (const [headers, res] of [[site, profilePage], [listingRule, get]]) {
     for (const [key, value] of Object.entries(headers)) assert.equal(res.headers[key.toLowerCase()], value, key);
   }
-  assert.equal(profilePage.headers["x-robots-tag"], undefined);
+  // Even if the seller catalog failed and their preview uses the landing shell, no profile is indexable.
+  assert.equal(profilePage.headers["x-robots-tag"], "noindex, follow");
   const shop = await request(fakeFetch({ [`/users/${SELLER_ID}`]: json(200, profile()), [SHOP_PATH]: json(200, { items: [] }) }), PROFILE_PATH);
   for (const [key, value] of Object.entries(LISTING_HEADERS)) assert.equal(shop.headers[key.toLowerCase()], value, key);
   const { "Cache-Control": notCompared, ...sellerRule } = hosted("**", "/u/**");
@@ -780,7 +781,12 @@ test("firebase.json sends only catalog and preview paths to the function; site p
     "/ku/erbil/houses": fn,
     "/ar/erbil/apartments-for-rent": fn,
     "/en/erbil/cars/other": 404,
-    "/en/duhok/cars": 404,
+    "/en/duhok/cars": fn,
+    "/en/duhok/houses": 404,
+    "/en/sulaymaniyah/phones/apple": fn,
+    "/ar/erbil/cars/toyota/corolla": fn,
+    "/tr/erbil/phones/apple/iphone-15": fn,
+    "/en/erbil/phones/apple/iphone-15-pro": 404,
     "/fr/erbil/cars": 404,
     "/seller.one": fn,
     "/seller_one": fn,

@@ -277,6 +277,11 @@ html[data-moved] .hint{ opacity:0 }
 .foot a{ text-decoration:none; padding:6px 0; display:inline-block }
 .foot a:hover{ text-decoration:underline }
 .foot span{ padding:6px 0; user-select:all }
+.foot .browse summary{ cursor:pointer; padding:6px 0 }
+.foot .browse[open]{ flex-basis:100%; min-width:0 }
+.foot .browse nav{ display:grid; grid-template-columns:minmax(0,1fr); gap:0 14px; max-width:860px; margin:4px auto }
+.foot .browse a{ padding:8px 0; text-align:center }
+@media (min-width:860px){ .foot .browse nav{ grid-template-columns:repeat(3,minmax(0,1fr)) } }
 .foot .languages{ width:100%; display:flex; flex-wrap:wrap; justify-content:center; gap:0 16px }
 .foot .mail{ direction:ltr }
 
