@@ -356,8 +356,11 @@ test("HEAD answers headers only; other methods are refused; security headers mat
 
   // Hosting applies firebase.json's headers over the function's, the last matching rule winning.
   const { headers: rules } = JSON.parse(await read("firebase.json")).hosting;
-  const hosted = (...sources) =>
-    Object.fromEntries(sources.flatMap((source) => rules.find((rule) => rule.source === source).headers).map(({ key, value }) => [key, value]));
+  const legacy = rules.find((rule) => rule.regex && new RegExp(rule.regex, "u").test("/index.html"));
+  const hosted = (...sources) => {
+    const matched = [legacy, ...sources.map((source) => rules.find((rule) => rule.source === source))];
+    return Object.fromEntries(matched.flatMap((rule) => rule.headers).map(({ key, value }) => [key, value]));
+  };
   const { "Cache-Control": ignored, ...site } = hosted("**");
   assert.deepEqual({ ...SECURITY_HEADERS }, site);
   const { "Cache-Control": alsoIgnored, ...listingRule } = hosted("**", "/listing/**");
@@ -375,7 +378,7 @@ test("HEAD answers headers only; other methods are refused; security headers mat
   assert.deepEqual({ ...LISTING_HEADERS }, sellerRule);
   // Site pages such as /privacy have the shape of a username, so that rule may only add the photo hosts, never noindex.
   const { rewrites } = JSON.parse(await read("firebase.json")).hosting;
-  const usernameRule = rules.find((rule) => rule.regex);
+  const usernameRule = rules.find((rule) => rule.regex && new RegExp(rule.regex, "u").test("/seller.one") && rule !== legacy);
   assert(rewrites.some((rule) => rule.run && rule.regex === usernameRule.regex));
   assert.deepEqual(usernameRule.headers, [{ key: "Content-Security-Policy", value: LISTING_HEADERS["Content-Security-Policy"] }]);
   assert.equal(get.headers["content-type"], "text/html; charset=utf-8");
@@ -749,7 +752,7 @@ function hostingTarget(config, files, path) {
 }
 
 async function publicFiles() {
-  const files = new Set(["/index.html", "/assets/index-abc.js"]);
+  const files = new Set(["/share-fallback.html", "/assets/index-abc.js"]);
   const walk = async (dir, prefix) => {
     for (const entry of await readdir(new URL(`../${dir}`, import.meta.url), { withFileTypes: true })) {
       const path = `${prefix}/${entry.name}`;
@@ -761,10 +764,11 @@ async function publicFiles() {
   return files;
 }
 
-test("firebase.json sends only catalog and preview paths to the function; site pages stay static", async () => {
+test("Hosting routes only the catalogue surface to Web, preserves previews and keeps site pages static", async () => {
   const config = JSON.parse(await read("firebase.json"));
   const files = await publicFiles();
   const fn = "run:sharepreview@europe-west1";
+  const web = "run:hemu-web@europe-west1";
   const expected = {
     [LISTING_PATH]: fn,
     [`/listing/${LISTING_ID}`]: fn,
@@ -775,7 +779,7 @@ test("firebase.json sends only catalog and preview paths to the function; site p
     "/robots.txt": "static",
     "/ckb": fn,
     "/fr/home": 404,
-    ...Object.fromEntries(["ckb", "ku", "en", "ar", "tr", "fa"].map((lang) => [`/${lang}/home`, `/${lang}/home.html`])),
+    ...Object.fromEntries(["ckb", "ku", "en", "ar", "tr", "fa"].map((lang) => [`/${lang}/home`, web])),
     "/ckb/erbil/cars": fn,
     "/en/erbil/cars/toyota": fn,
     "/ku/erbil/houses": fn,
@@ -791,25 +795,44 @@ test("firebase.json sends only catalog and preview paths to the function; site p
     "/seller.one": fn,
     "/seller_one": fn,
     "/Botan": fn,
-    "/listing/x": "/index.html",
-    "/listing/a/b": "/index.html",
-    "/u/x": "/index.html",
-    "/signup": "/index.html",
-    "/signup/verify": "/index.html",
-    "/ab": "/index.html",
-    "/__hemu_route_smoke_missing__": "/index.html",
+    "/listing/x": "/share-fallback.html",
+    "/listing/a/b": "/share-fallback.html",
+    "/u/x": "/share-fallback.html",
+    "/signup": "/share-fallback.html",
+    "/signup/verify": "/share-fallback.html",
+    "/ab": "/share-fallback.html",
+    "/__hemu_route_smoke_missing__": "/share-fallback.html",
     "/a/b/c": 404,
-    "/": "/index.html",
+    "/": web,
+    "/index.html": "/share-fallback.html",
+    "/_next/static/chunks/abc-Def.js": web,
+    "/_next/image": 404,
+    "/wordmark.svg": web,
+    "/hemu.svg": web,
+    "/icon.png": web,
+    "/manifest.webmanifest": web,
+    "/api/public/categories": web,
+    "/api/public/locations": web,
+    "/api/public/listings": web,
+    "/api/public/search/suggestions": web,
+    [`/api/public/listings/${LISTING_ID}`]: web,
+    [`/api/public/listings/${LISTING_ID}/similar`]: web,
+    [`/api/public/listings/${LISTING_ID}/contact`]: 404,
+    "/api/public/me": 404,
+    "/api/public/chat/inbox": 404,
+    "/api/otp": 404,
   };
   for (const [path, target] of Object.entries(expected)) assert.equal(hostingTarget(config, files, path), target, path);
-  for (const path of ["/privacy", "/terms", "/data-deletion", "/support", "/404.html", "/og.jpg", "/favicon.png", "/lang.js", "/legal.css", "/index.html", "/.well-known/apple-app-site-association", "/.well-known/assetlinks.json", "/assets/index-abc.js", "/auth/captcha/sitekeys.json", "/auth/captcha", "/auth/callback"]) {
+  for (const path of ["/privacy", "/terms", "/data-deletion", "/support", "/404.html", "/og.jpg", "/favicon.png", "/lang.js", "/legal.css", "/share-fallback.html", "/.well-known/apple-app-site-association", "/.well-known/assetlinks.json", "/assets/index-abc.js", "/auth/captcha/sitekeys.json", "/auth/captcha", "/auth/callback"]) {
     assert.equal(hostingTarget(config, files, path), "static", path);
   }
   // Every rewrite to the function is a tight regex, and the catch-all stays last.
   const runs = config.hosting.rewrites.filter((rule) => rule.run);
-  assert.equal(runs.length, 4);
+  assert.equal(runs.length, 7);
+  assert.equal(runs.filter((rule) => rule.run.serviceId === "sharepreview").length, 4);
+  assert.equal(runs.filter((rule) => rule.run.serviceId === "hemu-web").length, 3);
   for (const rule of runs) assert(rule.regex?.startsWith("^/") && rule.regex.endsWith("$"), rule.regex);
-  assert.deepEqual(config.hosting.rewrites.at(-1), { source: "/*", destination: "/index.html" });
+  assert.deepEqual(config.hosting.rewrites.at(-1), { source: "/*", destination: "/share-fallback.html" });
   assert.equal(config.functions[0].source, "functions");
   assert.equal(config.functions[0].runtime, "nodejs22");
 });
@@ -828,4 +851,21 @@ test("association files are untouched by the preview routes", async () => {
   assert.deepEqual(ids, ["H4AD8Y6PQ2.krd.hemu.app", "H4AD8Y6PQ2.krd.hemu.app.staging"]);
   const links = JSON.parse(await read("public/.well-known/assetlinks.json"));
   assert(links.some((entry) => entry.target?.package_name === "krd.hemu.app"));
+});
+
+
+test("the seven catalogue homes keep their server nonce and static pages retain their CSP", async () => {
+  const { hosting } = JSON.parse(await read("firebase.json"));
+  const rules = hosting.headers.filter((rule) => rule.regex && rule.headers.some(({ key }) => key === "Content-Security-Policy"));
+  const protectedByHosting = (path) => rules.some((rule) => new RegExp(rule.regex, "u").test(path));
+  for (const path of ["/", ...["ckb", "ku", "en", "ar", "tr", "fa"].map((lang) => `/${lang}/home`)]) {
+    assert.equal(protectedByHosting(path), false, path);
+    const home = hosting.headers.find((rule) => rule.regex && new RegExp(rule.regex, "u").test(path));
+    const headers = Object.fromEntries(home.headers.map(({ key, value }) => [key, value]));
+    assert.equal(headers["Cache-Control"], "private, no-store");
+    assert.equal(headers["Permissions-Policy"], "camera=(), microphone=(), geolocation=(self)");
+  }
+  for (const path of [...await publicFiles(), "/index.html", "/signup", "/signup/home", "/en/home.html", "/support", "/app", "/terms", "/privacy", "/auth/callback"]) {
+    assert(protectedByHosting(path), path);
+  }
 });

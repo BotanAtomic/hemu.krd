@@ -196,10 +196,10 @@ test("only content-hashed assets are immutable; HTML and the CAPTCHA page stay s
     rule.headers.find(({ key }) => key === "Cache-Control")?.value;
   const rules = config.hosting.headers;
   const immutable = rules.filter((rule) => /immutable/u.test(cache(rule) ?? ""));
-  assert.deepEqual(immutable.map((rule) => rule.source), ["/assets/**"]);
-  assert.equal(cache(immutable[0]), "public, max-age=31536000, immutable");
+  assert.deepEqual(immutable.map((rule) => rule.source), ["/_next/static/**", "/assets/**"]);
+  for (const rule of immutable) assert.equal(cache(rule), "public, max-age=31536000, immutable");
   // Later rules win for the same header, so the long cache comes last.
-  assert.equal(rules.at(-1), immutable[0]);
+  assert.equal(rules.at(-1), immutable.at(-1));
   assert.equal(cache(rules.find((rule) => rule.source === "**")), "public, max-age=300");
   assert.equal(cache(rules.find((rule) => rule.source === "/auth/captcha{,/**}")), "no-store");
 });

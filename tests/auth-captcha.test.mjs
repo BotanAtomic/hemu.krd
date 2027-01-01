@@ -745,7 +745,7 @@ test("hosting applies a narrow Cloudflare CSP and no-store/no-referrer to challe
     /unsafe-inline|unsafe-eval|\*/u,
   );
   const defaults = config.hosting.headers.find(
-    (rule) => rule.source === "**",
+    (rule) => rule.regex && new RegExp(rule.regex, "u").test("/index.html"),
   ).headers;
   assert.doesNotMatch(
     defaults.find(({ key }) => key === "Content-Security-Policy").value,
@@ -798,6 +798,14 @@ test("iOS keeps all site-owned pages and static assets in the browser before the
     "/legal.css",
     "/lang.js",
     "/assets/index-abc123.js",
+    "/_next/static/chunks/site.js",
+    "/api/public/categories",
+    "/hemu.svg",
+    "/wordmark.svg",
+    "/icon.png",
+    "/manifest.webmanifest",
+    "/share-fallback.html",
+    "/index.html",
     "/robots.txt",
     "/sitemap.xml",
     ...["ckb", "ku", "en", "ar", "tr", "fa"].map((lang) => `/${lang}/home`),

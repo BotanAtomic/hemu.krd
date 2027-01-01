@@ -1,6 +1,6 @@
 # hemu.krd
 
-Public website for **Hemû**, the marketplace for Kurdistan: landing page,
+Public website for **Hemû**, the marketplace for Kurdistan, including the public catalogue,
 policies, support, mobile app links and browser authentication pages.
 [hemu.krd](https://hemu.krd) uses Firebase Hosting in project `hemu-fd2f4`,
 target `public-site`. This hosts the public website independently of the
@@ -25,7 +25,7 @@ The pre-PR gate is `npm test && npm run build`, also run by CI's `build` job.
 ## Routes and app links
 
 `firebase.json` owns Hosting routes and response headers. `/u/<id>`,
-`/signup` and root usernames such as `/seller.one` serve the landing page (`index.html`).
+`/signup` and root usernames such as `/seller.one` use the legacy fallback when no preview is available.
 For well-formed profile ids and usernames, the Firebase function `sharepreview`
 serves the seller and their listings; for `/listing/<id>` it serves the listing
 itself. Both carry the button that leads to the same place in the app. It asks
@@ -34,10 +34,17 @@ the production API first and falls back to staging (`HEMU_BACKENDS` in
 [Shared links](docs/share-previews.md) for its configuration, local testing,
 deployment (Blaze plan) and cost.
 
-Vite builds a static home at `/<language>/home` for each of `ckb`, `ku`, `en`,
-`ar`, `tr` and `fa`. Each one uses the shared tour template, translations and
-assets. A direct link keeps its language. `/` still chooses one automatically.
-The two-segment paths leave root usernames such as `/ckb` available.
+The `hemu-web` Cloud Run service in `europe-west1` serves the read-only
+catalogue at `/` and `/<language>/home` for `ckb`, `ku`, `en`, `ar`, `tr` and
+`fa`. Only these pages receive the service's per-request CSP nonce and
+browser geolocation. Hosting forwards the catalogue assets and a small set
+of public API reads. The service is built in the private hemu-web repository.
+Deploy a compatible service revision before changing its rewrites.
+
+The build moves the tour to `share-fallback.html` so static file precedence
+does not shadow the root rewrite. Keep the explicit `/index.html` rewrite
+for the existing share preview function. The Vite preview alone does not
+exercise Firebase Hosting routes.
 
 The function also serves the [public catalog](docs/share-previews.md#public-catalog)
 at `/<language>/<city>/<collection>`. The homepage links to the main categories
