@@ -356,8 +356,11 @@ test("HEAD answers headers only; other methods are refused; security headers mat
 
   // Hosting applies firebase.json's headers over the function's, the last matching rule winning.
   const { headers: rules } = JSON.parse(await read("firebase.json")).hosting;
-  const hosted = (...sources) =>
-    Object.fromEntries(["!/{,ckb/home,ku/home,en/home,ar/home,tr/home,fa/home}", ...sources].flatMap((source) => rules.find((rule) => rule.source === source).headers).map(({ key, value }) => [key, value]));
+  const legacy = rules.find((rule) => rule.regex && new RegExp(rule.regex, "u").test("/index.html"));
+  const hosted = (...sources) => {
+    const matched = [legacy, ...sources.map((source) => rules.find((rule) => rule.source === source))];
+    return Object.fromEntries(matched.flatMap((rule) => rule.headers).map(({ key, value }) => [key, value]));
+  };
   const { "Cache-Control": ignored, ...site } = hosted("**");
   assert.deepEqual({ ...SECURITY_HEADERS }, site);
   const { "Cache-Control": alsoIgnored, ...listingRule } = hosted("**", "/listing/**");
@@ -375,7 +378,7 @@ test("HEAD answers headers only; other methods are refused; security headers mat
   assert.deepEqual({ ...LISTING_HEADERS }, sellerRule);
   // Site pages such as /privacy have the shape of a username, so that rule may only add the photo hosts, never noindex.
   const { rewrites } = JSON.parse(await read("firebase.json")).hosting;
-  const usernameRule = rules.find((rule) => rule.regex);
+  const usernameRule = rules.find((rule) => rule.regex && new RegExp(rule.regex, "u").test("/seller.one") && rule !== legacy);
   assert(rewrites.some((rule) => rule.run && rule.regex === usernameRule.regex));
   assert.deepEqual(usernameRule.headers, [{ key: "Content-Security-Policy", value: LISTING_HEADERS["Content-Security-Policy"] }]);
   assert.equal(get.headers["content-type"], "text/html; charset=utf-8");
@@ -848,4 +851,21 @@ test("association files are untouched by the preview routes", async () => {
   assert.deepEqual(ids, ["H4AD8Y6PQ2.krd.hemu.app", "H4AD8Y6PQ2.krd.hemu.app.staging"]);
   const links = JSON.parse(await read("public/.well-known/assetlinks.json"));
   assert(links.some((entry) => entry.target?.package_name === "krd.hemu.app"));
+});
+
+
+test("the seven catalogue homes keep their server nonce and static pages retain their CSP", async () => {
+  const { hosting } = JSON.parse(await read("firebase.json"));
+  const rules = hosting.headers.filter((rule) => rule.regex && rule.headers.some(({ key }) => key === "Content-Security-Policy"));
+  const protectedByHosting = (path) => rules.some((rule) => new RegExp(rule.regex, "u").test(path));
+  for (const path of ["/", ...["ckb", "ku", "en", "ar", "tr", "fa"].map((lang) => `/${lang}/home`)]) {
+    assert.equal(protectedByHosting(path), false, path);
+    const home = hosting.headers.find((rule) => rule.regex && new RegExp(rule.regex, "u").test(path));
+    const headers = Object.fromEntries(home.headers.map(({ key, value }) => [key, value]));
+    assert.equal(headers["Cache-Control"], "private, no-store");
+    assert.equal(headers["Permissions-Policy"], "camera=(), microphone=(), geolocation=(self)");
+  }
+  for (const path of [...await publicFiles(), "/index.html", "/signup", "/signup/home", "/en/home.html", "/support", "/app", "/terms", "/privacy", "/auth/callback"]) {
+    assert(protectedByHosting(path), path);
+  }
 });

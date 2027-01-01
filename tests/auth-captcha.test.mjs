@@ -745,7 +745,7 @@ test("hosting applies a narrow Cloudflare CSP and no-store/no-referrer to challe
     /unsafe-inline|unsafe-eval|\*/u,
   );
   const defaults = config.hosting.headers.find(
-    (rule) => rule.source === "!/{,ckb/home,ku/home,en/home,ar/home,tr/home,fa/home}",
+    (rule) => rule.regex && new RegExp(rule.regex, "u").test("/index.html"),
   ).headers;
   assert.doesNotMatch(
     defaults.find(({ key }) => key === "Content-Security-Policy").value,

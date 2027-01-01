@@ -30,7 +30,7 @@
         ]
       },
       {
-        "source": "!/{,ckb/home,ku/home,en/home,ar/home,tr/home,fa/home}",
+        "regex": "^/(?:[^/]+|.+/[^/]*[.][^/]+|.+/.+/.*|(?:[.]well-known|app|assets|auth|brand-assets|catalog-click|data-deletion|listing|privacy|signup|support|terms|u|_next|api)/.*)$",
         "headers": [
           {
             "key": "Content-Security-Policy",
