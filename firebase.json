@@ -204,7 +204,7 @@
         "run": { "serviceId": "hemu-web", "region": "europe-west1" }
       },
       {
-        "regex": "^/api/public/(?:locations|categories|search/suggestions|listings(?:/[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}(?:/similar)?)?)$",
+        "regex": "^/api/public/(?:locations|categories|search/suggestions|users/[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}(?:/listings)?|listings(?:/[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}(?:/similar)?)?)$",
         "run": { "serviceId": "hemu-web", "region": "europe-west1" }
       },
       { "source": "/index.html", "destination": "/share-fallback.html" },
