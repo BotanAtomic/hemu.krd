@@ -35,8 +35,9 @@ the production API first and falls back to staging (`HEMU_BACKENDS` in
 deployment (Blaze plan) and cost.
 
 The `hemu-web` Cloud Run service in `europe-west1` serves the read-only
-catalogue at `/` and `/<language>/home` for `ckb`, `ku`, `en`, `ar`, `tr` and
-`fa`. Only these pages receive the service's per-request CSP nonce and
+catalogue at `/`, `/<language>/home` and the [local collections](docs/share-previews.md#public-catalog)
+at `/<language>/<city>/<collection>` for `ckb`, `ku`, `en`, `ar`, `tr` and `fa`.
+Only these pages receive the service's per-request CSP nonce and
 browser geolocation. Hosting forwards the catalogue assets and a small set
 of public API reads. The service is built in the private hemu-web repository.
 Deploy a compatible service revision before changing its rewrites.
@@ -46,9 +47,9 @@ does not shadow the root rewrite. Keep the explicit `/index.html` rewrite
 for the existing share preview function. The Vite preview alone does not
 exercise Firebase Hosting routes.
 
-The function also serves the [public catalog](docs/share-previews.md#public-catalog)
-at `/<language>/<city>/<collection>`. The homepage links to the main categories
-in Erbil, Sulaymaniyah and Duhok. The catalog and `/sitemap.xml` use only the
+The `sharepreview` function serves `/sitemap.xml` and the anonymous
+`/catalog-click/` counters. Keep the Web rewrite and its header rule in sync
+with `functions/collections.mjs`. The catalog and sitemap use only the
 production API. Hosting serves `/robots.txt`. The public home identifies the
 site and organization with the app icon. `/app` is the canonical download page.
 

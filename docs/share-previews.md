@@ -17,7 +17,8 @@ in `europe-west1`:
 | `/u/<id>` | same |
 | `/<username>` | `^/[A-Za-z0-9][A-Za-z0-9._]{1,18}[A-Za-z0-9]$` |
 
-The function also serves the [city catalog](#public-catalog), sitemap and catalog clicks.
+The function also serves `/sitemap.xml` and `/catalog-click/**`. Hosting routes
+the [city catalog](#public-catalog) directly to `hemu-web`.
 
 Hosting serves exact static files before rewrites, so `/privacy`, `/terms`,
 `/data-deletion`, `/support`, `/auth/*`, `/.well-known/*`, `/og.jpg`,
@@ -122,14 +123,15 @@ currency mistakes. A genuine listing can be excluded by that heuristic.
 A first page can be indexed with at least 10 eligible listings, 3 sellers and
 2 local publication days in the sample. This last test approximates supply
 regularity. It cannot establish continuous availability. The sitemap advertised
-in robots.txt uses the same decision. Sparse and later pages carry noindex.
-Cards are excluded from snippets and their photos from image indexing on
-these pages. A failed read returns 503, including for an incomplete sitemap.
+in robots.txt uses the same decision. Sparse pages and free filters carry
+noindex. Web keeps only the heading and introduction available for snippets
+and excludes photos from image indexing. An incomplete sitemap returns 503.
 
-On hemu.krd, listing.js makes a same-origin HEAD request for a catalog click
-and for a subsequent tap on the listing's app or store button when the referrer
-is a catalog page. The function logs only catalogClick (listing, intent or
-store), lang and slug for these requests. Erbil keeps the original unprefixed
+On hemu.krd, Web sends a same-origin HEAD request for a listing click
+or a store link in the download dialog. The existing `listing.js` still
+handles app and store links on shared pages with a catalog referrer.
+The function logs only catalogClick (listing, intent or store), lang
+and slug for these requests. Erbil keeps the original unprefixed
 slug. Other cities include their name in the slug. The counter omits credentials, referrers,
 listing ids and visitor ids. These are best-effort counts. A tap does not
 confirm an app open, a Google referral or a seller contact.

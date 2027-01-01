@@ -50,10 +50,10 @@ function client(answer, backends = both) {
   return { calls, logs, get };
 }
 
-test("Hosting cannot replace catalog freshness or click privacy with the five-minute site default", async () => {
+test("Hosting cannot replace sitemap freshness or click privacy with the five-minute site default", async () => {
   const { get } = client(() => json(stock));
   const siteRule = hosting.headers.findIndex((rule) => rule.source === "**");
-  for (const [source, path] of [["/*/{erbil,duhok,sulaymaniyah}/**", url], ["/sitemap.xml", "/sitemap.xml"], ["/catalog-click/**", "/catalog-click/listing/en/cars"]]) {
+  for (const [source, path] of [["/sitemap.xml", "/sitemap.xml"], ["/catalog-click/**", "/catalog-click/listing/en/cars"]]) {
     const index = hosting.headers.findIndex((rule) => rule.source === source);
     assert(index > siteRule, source);
     const cache = hosting.headers[index].headers.find(({ key }) => key === "Cache-Control");
@@ -63,7 +63,8 @@ test("Hosting cannot replace catalog freshness or click privacy with the five-mi
   }
 });
 
-test("six server-rendered, mutually linked languages share production reads and use a strict local catalog CSP", async () => {
+test("the legacy renderer shares production reads across six languages with a strict local catalog CSP", async () => {
+  const expectedPolicy = "default-src 'self'; connect-src 'self'; img-src 'self' data: https://media.hemu.krd https://spfwebddkaxvqslyxvln.supabase.co; style-src 'self' 'unsafe-inline'; script-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'";
   const { get, calls, logs } = client((query) => query.has("cursor") ? json(stock.slice(1), "second_page") : json([stock[0]], "after_first"));
   const langs = ["ckb", "ku", "en", "ar", "tr", "fa"];
   const pages = await Promise.all(langs.map((lang) => get(`/${lang}/erbil/cars?locationId=99&attr.make=kia`)));
@@ -71,7 +72,8 @@ test("six server-rendered, mutually linked languages share production reads and 
     const lang = langs[i];
     assert.equal(page.statusCode, 200);
     assert.equal(page.headers["X-Robots-Tag"], "index, follow, noimageindex");
-    assert.equal(page.headers["Content-Security-Policy"], hosting.headers.find((rule) => rule.source === "/*/{erbil,duhok,sulaymaniyah}/**").headers[0].value);
+    assert.equal(page.headers["Content-Security-Policy"], expectedPolicy);
+    assert.equal(page.headers["Cache-Control"], "public, max-age=30, s-maxage=60");
     assert(!page.headers["Content-Security-Policy"].includes(new URL(BACKENDS.staging.apiUrl).host));
     assert(page.body.includes(`<html lang="${lang}" dir="${["ckb", "ar", "fa"].includes(lang) ? "rtl" : "ltr"}">`));
     assert(page.body.includes(`<a href="/${lang}/home" aria-label="hemû`));
@@ -235,12 +237,23 @@ test("catalog clicks count only a fixed action, language and section, without pa
 test("every allowed collection works in every language and uses an anonymous, routable click counter", async () => {
   const script = await read("public/listing.js");
   const rule = hosting.rewrites.find((item) => item.regex?.includes("catalog-click"));
+  assert.equal(rule.run.serviceId, "sharepreview");
   const route = new RegExp(rule.regex, "u");
+  const web = hosting.rewrites.find((item) => item.regex?.includes("erbil"));
+  assert.equal(web.run.serviceId, "hemu-web");
+  const catalog = new RegExp(web.regex, "u");
   const { get, calls, logs } = client(() => json([]));
   for (const [key, { city, slug, filters }] of collections) {
+    const section = city === "erbil" ? slug : key;
     for (const lang of ["ckb", "ku", "en", "ar", "tr", "fa"]) {
       const path = `/${lang}/${key}`;
-      assert(route.test(path), path);
+      assert(catalog.test(path), path);
+      assert(!route.test(path), path);
+      for (const action of ["listing", "intent", "store"]) {
+        const clickPath = `/catalog-click/${action}/${lang}/${section}`;
+        assert(route.test(clickPath), clickPath);
+        assert(!catalog.test(clickPath), clickPath);
+      }
       const page = await get(path);
       assert.equal(page.statusCode, 200);
       assert(!page.body.includes("undefined"), path);
@@ -262,7 +275,6 @@ test("every allowed collection works in every language and uses an anonymous, ro
       document, location: new URL(`https://hemu.krd/en/${key}?cursor=redacted`), URL, fetch: async (target) => sent.push(target),
     });
     click({ target: { closest: () => ({}) }, isTrusted: true });
-    const section = city === "erbil" ? slug : key;
     assert.deepEqual(sent, [`/catalog-click/listing/en/${section}`]);
     assert(route.test(sent[0]), sent[0]);
     assert.equal((await get(sent[0], "HEAD")).statusCode, 204);
@@ -271,6 +283,7 @@ test("every allowed collection works in every language and uses an anonymous, ro
   assert.equal(calls.length, collections.size);
   for (const path of ["/en/duhok/houses", "/en/sulaymaniyah/cars/ford", "/en/erbil/cars/kia/corolla", "/en/erbil/phones/other"]) {
     assert(!route.test(path));
+    assert(!catalog.test(path));
     assert.equal((await get(path)).statusCode, 404);
   }
   assert.equal(calls.length, collections.size);

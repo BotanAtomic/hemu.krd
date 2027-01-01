@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import { readdir, readFile } from "node:fs/promises";
+import { matchesGlob } from "node:path";
 import test from "node:test";
 import vm from "node:vm";
+import { collections } from "../functions/collections.mjs";
 import { createHandler } from "../functions/handler.mjs";
 import { LISTING_HEADERS, WORDS } from "../functions/listing-page.mjs";
 import { SELLER_WORDS } from "../functions/seller-page.mjs";
@@ -780,16 +782,16 @@ test("Hosting routes only the catalogue surface to Web, preserves previews and k
     "/ckb": fn,
     "/fr/home": 404,
     ...Object.fromEntries(["ckb", "ku", "en", "ar", "tr", "fa"].map((lang) => [`/${lang}/home`, web])),
-    "/ckb/erbil/cars": fn,
-    "/en/erbil/cars/toyota": fn,
-    "/ku/erbil/houses": fn,
-    "/ar/erbil/apartments-for-rent": fn,
+    "/ckb/erbil/cars": web,
+    "/en/erbil/cars/toyota": web,
+    "/ku/erbil/houses": web,
+    "/ar/erbil/apartments-for-rent": web,
     "/en/erbil/cars/other": 404,
-    "/en/duhok/cars": fn,
+    "/en/duhok/cars": web,
     "/en/duhok/houses": 404,
-    "/en/sulaymaniyah/phones/apple": fn,
-    "/ar/erbil/cars/toyota/corolla": fn,
-    "/tr/erbil/phones/apple/iphone-15": fn,
+    "/en/sulaymaniyah/phones/apple": web,
+    "/ar/erbil/cars/toyota/corolla": web,
+    "/tr/erbil/phones/apple/iphone-15": web,
     "/en/erbil/phones/apple/iphone-15-pro": 404,
     "/fr/erbil/cars": 404,
     "/seller.one": fn,
@@ -863,16 +865,26 @@ test("association files are untouched by the preview routes", async () => {
 });
 
 
-test("the seven catalogue homes keep their server nonce and static pages retain their CSP", async () => {
+test("catalogue homes and local collections keep their server nonce and static pages retain their CSP", async () => {
   const { hosting } = JSON.parse(await read("firebase.json"));
-  const rules = hosting.headers.filter((rule) => rule.regex && rule.headers.some(({ key }) => key === "Content-Security-Policy"));
-  const protectedByHosting = (path) => rules.some((rule) => new RegExp(rule.regex, "u").test(path));
-  for (const path of ["/", ...["ckb", "ku", "en", "ar", "tr", "fa"].map((lang) => `/${lang}/home`)]) {
+  const rules = hosting.headers.filter((rule) => rule.headers.some(({ key }) => key === "Content-Security-Policy"));
+  const protectedByHosting = (path) => rules.some((rule) =>
+    rule.regex ? new RegExp(rule.regex, "u").test(path) : matchesGlob(path, rule.source),
+  );
+  const pages = hosting.rewrites.find((rule) => rule.regex && new RegExp(rule.regex, "u").test("/"));
+  const headerIndex = hosting.headers.findIndex((rule) => rule.regex === pages.regex);
+  assert(headerIndex > hosting.headers.findIndex((rule) => rule.source === "**"));
+  const headers = Object.fromEntries(hosting.headers[headerIndex].headers.map(({ key, value }) => [key, value]));
+  assert.equal(headers["Cache-Control"], "private, no-store");
+  assert.equal(headers["Referrer-Policy"], "no-referrer");
+  assert.equal(headers["Permissions-Policy"], "camera=(), microphone=(), geolocation=(self)");
+  const route = new RegExp(pages.regex, "u");
+  const paths = ["ckb", "ku", "en", "ar", "tr", "fa"].flatMap((lang) =>
+    ["home", ...collections.keys()].map((key) => `/${lang}/${key}`),
+  );
+  for (const path of ["/", ...paths]) {
+    assert(route.test(path), path);
     assert.equal(protectedByHosting(path), false, path);
-    const home = hosting.headers.find((rule) => rule.regex && new RegExp(rule.regex, "u").test(path));
-    const headers = Object.fromEntries(home.headers.map(({ key, value }) => [key, value]));
-    assert.equal(headers["Cache-Control"], "private, no-store");
-    assert.equal(headers["Permissions-Policy"], "camera=(), microphone=(), geolocation=(self)");
   }
   for (const path of [...await publicFiles(), "/index.html", "/signup", "/signup/home", "/en/home.html", "/support", "/app", "/terms", "/privacy", "/auth/callback"]) {
     assert(protectedByHosting(path), path);

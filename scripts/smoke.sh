@@ -108,6 +108,15 @@ for route in / /ckb/home /ku/home /en/home /ar/home /tr/home /fa/home; do
 done
 request '/en/home?category=vehicles'
 grep -Eiq '^x-robots-tag: noindex' "$tmp/headers"
+request '/en/erbil/cars?sort=price_asc'
+grep -Eiq '^x-robots-tag: noindex' "$tmp/headers"
+grep -Eiq '^cache-control:.*no-store' "$tmp/headers"
+[[ $(grep -ic '^content-security-policy:' "$tmp/headers") == 1 ]]
+grep -Eiq "^content-security-policy:.*'nonce-" "$tmp/headers"
+grep -Fq 'id="searchBox"' "$tmp/body"
+grep -Fq 'class="collectionSummary"' "$tmp/body"
+grep -Fq 'rel="canonical" href="https://hemu.krd/en/erbil/cars"' "$tmp/body"
+request /en/duhok/houses 404
 request /api/public/categories 200 application/json
 request /api/public/me 404
 request /api/otp 404
