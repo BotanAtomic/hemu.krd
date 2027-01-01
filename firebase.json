@@ -30,22 +30,12 @@
         ]
       },
       {
-        "regex": "^/(?:[^/]+|.+/[^/]*[.][^/]+|.+/.+/.*|(?:[.]well-known|app|assets|auth|brand-assets|catalog-click|data-deletion|listing|privacy|signup|support|terms|u|_next|api)/.*)$",
+        "regex": "^/(?:[^/]+|.+/[^/]*[.][^/]+|(?:[.]well-known|app|assets|auth|brand-assets|catalog-click|data-deletion|listing|privacy|signup|support|terms|u|_next|api)/.*)$",
         "headers": [
           {
             "key": "Content-Security-Policy",
             "value": "default-src 'self'; connect-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
           }
-        ]
-      },
-      {
-        "source": "/*/{erbil,duhok,sulaymaniyah}/**",
-        "headers": [
-          {
-            "key": "Content-Security-Policy",
-            "value": "default-src 'self'; connect-src 'self'; img-src 'self' data: https://media.hemu.krd https://spfwebddkaxvqslyxvln.supabase.co; style-src 'self' 'unsafe-inline'; script-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
-          },
-          { "key": "Cache-Control", "value": "public, max-age=30, s-maxage=60" }
         ]
       },
       {
@@ -161,7 +151,7 @@
         ]
       },
       {
-        "regex": "^/(?:(?:ckb|ku|en|ar|tr|fa)/home)?$",
+        "regex": "^/(?:(?:ckb|ku|en|ar|tr|fa)/(?:home|erbil/(?:cars(?:/(?:toyota(?:/(?:corolla|land-cruiser))?|hyundai(?:/tucson)?|kia|nissan|ford|chevrolet|bmw|mercedes-benz))?|phones(?:/(?:apple(?:/iphone-15)?|samsung))?|houses|apartments-for-rent)|duhok/cars|sulaymaniyah/(?:cars(?:/toyota)?|houses|phones(?:/apple)?)))?$",
         "headers": [
           { "key": "Cache-Control", "value": "private, no-store" },
           { "key": "Referrer-Policy", "value": "no-referrer" },
@@ -196,7 +186,7 @@
     ],
     "rewrites": [
       {
-        "regex": "^/(?:(?:ckb|ku|en|ar|tr|fa)/home)?$",
+        "regex": "^/(?:(?:ckb|ku|en|ar|tr|fa)/(?:home|erbil/(?:cars(?:/(?:toyota(?:/(?:corolla|land-cruiser))?|hyundai(?:/tucson)?|kia|nissan|ford|chevrolet|bmw|mercedes-benz))?|phones(?:/(?:apple(?:/iphone-15)?|samsung))?|houses|apartments-for-rent)|duhok/cars|sulaymaniyah/(?:cars(?:/toyota)?|houses|phones(?:/apple)?)))?$",
         "run": { "serviceId": "hemu-web", "region": "europe-west1" }
       },
       {
@@ -221,7 +211,7 @@
         "destination": "/auth/callback/index.html"
       },
       {
-        "regex": "^/(?:sitemap[.]xml|catalog-click/(?:listing|intent|store)/(?:ckb|ku|en|ar|tr|fa)/(?:(?:cars(?:/(?:toyota(?:/(?:corolla|land-cruiser))?|hyundai(?:/tucson)?|kia|nissan|ford|chevrolet|bmw|mercedes-benz))?|phones(?:/(?:apple(?:/iphone-15)?|samsung))?|houses|apartments-for-rent)|(?:duhok/cars|sulaymaniyah/(?:cars(?:/toyota)?|houses|phones(?:/apple)?)))|(?:ckb|ku|en|ar|tr|fa)/(?:erbil/(?:cars(?:/(?:toyota(?:/(?:corolla|land-cruiser))?|hyundai(?:/tucson)?|kia|nissan|ford|chevrolet|bmw|mercedes-benz))?|phones(?:/(?:apple(?:/iphone-15)?|samsung))?|houses|apartments-for-rent)|(?:duhok/cars|sulaymaniyah/(?:cars(?:/toyota)?|houses|phones(?:/apple)?))))$",
+        "regex": "^/(?:sitemap[.]xml|catalog-click/(?:listing|intent|store)/(?:ckb|ku|en|ar|tr|fa)/(?:(?:cars(?:/(?:toyota(?:/(?:corolla|land-cruiser))?|hyundai(?:/tucson)?|kia|nissan|ford|chevrolet|bmw|mercedes-benz))?|phones(?:/(?:apple(?:/iphone-15)?|samsung))?|houses|apartments-for-rent)|(?:duhok/cars|sulaymaniyah/(?:cars(?:/toyota)?|houses|phones(?:/apple)?))))$",
         "run": { "serviceId": "sharepreview", "region": "europe-west1" }
       },
       {
