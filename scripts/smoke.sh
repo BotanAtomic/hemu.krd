@@ -18,7 +18,7 @@ for route in /.well-known/apple-app-site-association /.well-known/assetlinks.jso
   for app in krd.hemu.app krd.hemu.app.staging; do grep -Fq "$app\"" "$tmp/body"; done
 done
 echo 'PASS associations: JSON and both app IDs'
-for route in /listing/x /u/x /signup /signup/verify /seller.one /seller_one /__hemu_route_smoke_missing__; do
+for route in /index.html /listing/x /u/x /signup /signup/verify /seller.one /seller_one /__hemu_route_smoke_missing__; do
   request "$route"
   grep -Fq 'class="tour"' "$tmp/body"
 done
@@ -78,10 +78,37 @@ NODE
 echo 'PASS captcha sitekeys: distinct production and staging real keys, no test keys'
 request /a/b/c 404
 echo 'PASS unknown deep path: 404'
-request /
+request /support
 for header in 'x-content-type-options: nosniff' 'x-frame-options: DENY' 'referrer-policy: strict-origin-when-cross-origin' 'permissions-policy: camera=(), microphone=(), geolocation=()'; do
   grep -Fiqx "$header" < <(tr -d '\r' < "$tmp/headers")
 done
 grep -Ei "^content-security-policy:.*default-src 'self'" "$tmp/headers" > "$tmp/csp"
 ! grep -Eq 'unsafe-eval|\*' "$tmp/csp" || exit 1
 echo 'PASS security: four headers and CSP'
+
+for route in / /ckb/home /ku/home /en/home /ar/home /tr/home /fa/home; do
+  request "$route"
+  for header in 'x-content-type-options: nosniff' 'x-frame-options: DENY' 'referrer-policy: no-referrer' 'permissions-policy: camera=(), microphone=(), geolocation=(self)'; do
+    grep -Fiqx "$header" < <(tr -d '\r' < "$tmp/headers")
+  done
+  grep -Eiq '^cache-control:.*no-store' "$tmp/headers"
+  grep -Ei "^content-security-policy:.*default-src 'self'" "$tmp/headers" > "$tmp/csp"
+  grep -Fq "'nonce-" "$tmp/csp"
+  ! grep -Eq 'unsafe-eval|\*' "$tmp/csp" || exit 1
+  grep -Fq 'id="searchBox"' "$tmp/body"
+  grep -Fq 'class="localCatalog"' "$tmp/body"
+  grep -Fq 'class="listing"' "$tmp/body"
+  grep -Fq "rel=\"canonical\" href=\"https://hemu.krd$route\"" "$tmp/body"
+  if [[ $origin == https://hemu.krd ]]; then
+    grep -Eiq '^x-robots-tag: index, follow' "$tmp/headers"
+    grep -Fq 'name="robots" content="index, follow' "$tmp/body"
+  else
+    grep -Eiq '^x-robots-tag: noindex' "$tmp/headers"
+  fi
+done
+request '/en/home?category=vehicles'
+grep -Eiq '^x-robots-tag: noindex' "$tmp/headers"
+request /api/public/categories 200 application/json
+request /api/public/me 404
+request /api/otp 404
+echo 'PASS read-only catalogue, localized metadata, per-page CSP and route isolation'

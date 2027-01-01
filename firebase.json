@@ -8,10 +8,6 @@
         "source": "**",
         "headers": [
           {
-            "key": "Content-Security-Policy",
-            "value": "default-src 'self'; connect-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
-          },
-          {
             "key": "Cache-Control",
             "value": "public, max-age=300"
           },
@@ -30,6 +26,15 @@
           {
             "key": "Permissions-Policy",
             "value": "camera=(), microphone=(), geolocation=()"
+          }
+        ]
+      },
+      {
+        "source": "!/{,ckb/home,ku/home,en/home,ar/home,tr/home,fa/home}",
+        "headers": [
+          {
+            "key": "Content-Security-Policy",
+            "value": "default-src 'self'; connect-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
           }
         ]
       },
@@ -156,6 +161,26 @@
         ]
       },
       {
+        "regex": "^/(?:(?:ckb|ku|en|ar|tr|fa)/home)?$",
+        "headers": [
+          { "key": "Cache-Control", "value": "private, no-store" },
+          { "key": "Referrer-Policy", "value": "no-referrer" },
+          { "key": "Permissions-Policy", "value": "camera=(), microphone=(), geolocation=(self)" }
+        ]
+      },
+      {
+        "source": "/api/public/**",
+        "headers": [{ "key": "Cache-Control", "value": "private, no-store" }]
+      },
+      {
+        "source": "/{index.html,share-fallback.html}",
+        "headers": [{ "key": "X-Robots-Tag", "value": "noindex, follow" }]
+      },
+      {
+        "source": "/_next/static/**",
+        "headers": [{ "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }]
+      },
+      {
         "source": "/assets/**",
         "headers": [
           {
@@ -170,12 +195,19 @@
       { "source": "/download", "destination": "/app", "type": 301 }
     ],
     "rewrites": [
-      { "source": "/ckb/home", "destination": "/ckb/home.html" },
-      { "source": "/ku/home", "destination": "/ku/home.html" },
-      { "source": "/en/home", "destination": "/en/home.html" },
-      { "source": "/ar/home", "destination": "/ar/home.html" },
-      { "source": "/tr/home", "destination": "/tr/home.html" },
-      { "source": "/fa/home", "destination": "/fa/home.html" },
+      {
+        "regex": "^/(?:(?:ckb|ku|en|ar|tr|fa)/home)?$",
+        "run": { "serviceId": "hemu-web", "region": "europe-west1" }
+      },
+      {
+        "regex": "^/(?:_next/static/[a-zA-Z0-9._/-]+|hemu[.]svg|wordmark[.]svg|icon[.]png|manifest[.]webmanifest)$",
+        "run": { "serviceId": "hemu-web", "region": "europe-west1" }
+      },
+      {
+        "regex": "^/api/public/(?:locations|categories|search/suggestions|listings(?:/[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}(?:/similar)?)?)$",
+        "run": { "serviceId": "hemu-web", "region": "europe-west1" }
+      },
+      { "source": "/index.html", "destination": "/share-fallback.html" },
       {
         "source": "/app",
         "destination": "/app/index.html"
@@ -202,19 +234,19 @@
       },
       {
         "source": "/listing/**",
-        "destination": "/index.html"
+        "destination": "/share-fallback.html"
       },
       {
         "source": "/u/**",
-        "destination": "/index.html"
+        "destination": "/share-fallback.html"
       },
       {
         "source": "/signup",
-        "destination": "/index.html"
+        "destination": "/share-fallback.html"
       },
       {
         "source": "/signup/**",
-        "destination": "/index.html"
+        "destination": "/share-fallback.html"
       },
       {
         "regex": "^/[A-Za-z0-9][A-Za-z0-9._]{1,18}[A-Za-z0-9]$",
@@ -222,7 +254,7 @@
       },
       {
         "source": "/*",
-        "destination": "/index.html"
+        "destination": "/share-fallback.html"
       }
     ],
     "trailingSlash": false
